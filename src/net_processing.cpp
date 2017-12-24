@@ -1230,6 +1230,9 @@ void static ProcessGetData(CNode* pfrom, const Consensus::Params& consensusParam
             if (!push) {
                 vNotFound.push_back(inv);
             }
+
+            // Track requests for our stuff.
+            GetMainSignals().Inventory(inv.hash);
         }
     } // release cs_main
 
