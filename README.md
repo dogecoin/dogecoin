@@ -4,7 +4,7 @@
 Dogecoin Core [DOGE, Ð]  
 </h1>
 
-**IMPORTANT: Starting August 2025, the `master` branch has become the primary
+**IMPORTANT: Starting August 2024, the `master` branch has become the primary
 integration branch and has become unstable. Please check out a tagged version
 before compiling production binaries.**
 
