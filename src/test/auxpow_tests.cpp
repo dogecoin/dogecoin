@@ -355,6 +355,13 @@ mineBlock(CBlockHeader& block, bool ok, int nBits = -1)
         BOOST_CHECK(!CheckProofOfWork(block.GetPoWHash(), nBits, Params().GetConsensus(0)));
 }
 
+BOOST_AUTO_TEST_CASE(auxpow_default_construction_is_deterministic)
+{
+    /* nChainIndex is serialized, so it must not be left uninitialized.  */
+    BOOST_CHECK_EQUAL(CAuxPow().nChainIndex, 0);
+    BOOST_CHECK_EQUAL(CAuxPow(MakeTransactionRef()).nChainIndex, 0);
+}
+
 BOOST_AUTO_TEST_CASE(auxpow_pow)
 {
     /* Use regtest parameters to allow mining with easy difficulty.  */
