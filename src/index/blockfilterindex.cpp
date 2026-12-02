@@ -95,7 +95,8 @@ struct DBHashKey {
 
 }; // namespace
 
-static std::map<BlockFilterType, BlockFilterIndex> g_filter_indexes;
+static CCriticalSection g_cs_block_filter_indexes;
+static std::map<BlockFilterType, BlockFilterIndex> g_filter_indexes GUARDED_BY(g_cs_block_filter_indexes);
 
 BlockFilterIndex::BlockFilterIndex(BlockFilterType filter_type,
                                    size_t n_cache_size, bool f_memory, bool f_wipe)
@@ -434,18 +435,21 @@ bool BlockFilterIndex::LookupFilterHashRange(int start_height, const CBlockIndex
 
 BlockFilterIndex* GetBlockFilterIndex(BlockFilterType filter_type)
 {
+    LOCK(g_cs_block_filter_indexes);
     auto it = g_filter_indexes.find(filter_type);
     return it != g_filter_indexes.end() ? &it->second : nullptr;
 }
 
 void ForEachBlockFilterIndex(std::function<void (BlockFilterIndex&)> fn)
 {
+    LOCK(g_cs_block_filter_indexes);
     for (auto& entry : g_filter_indexes) fn(entry.second);
 }
 
 bool InitBlockFilterIndex(BlockFilterType filter_type,
                           size_t n_cache_size, bool f_memory, bool f_wipe)
 {
+    LOCK(g_cs_block_filter_indexes);
     auto result = g_filter_indexes.emplace(std::piecewise_construct,
                                            std::forward_as_tuple(filter_type),
                                            std::forward_as_tuple(filter_type,
@@ -455,10 +459,12 @@ bool InitBlockFilterIndex(BlockFilterType filter_type,
 
 bool DestroyBlockFilterIndex(BlockFilterType filter_type)
 {
+    LOCK(g_cs_block_filter_indexes);
     return g_filter_indexes.erase(filter_type);
 }
 
 void DestroyAllBlockFilterIndexes()
 {
+    LOCK(g_cs_block_filter_indexes);
     g_filter_indexes.clear();
 }
