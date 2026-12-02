@@ -213,14 +213,14 @@ void Shutdown()
         pwalletMain->Flush(false);
 #endif
     MapPort(false);
-    UnregisterValidationInterface(peerLogic.get());
+    if (peerLogic) UnregisterValidationInterface(peerLogic.get());
+    if (g_connman) g_connman->Stop();
+    if (g_txindex) g_txindex->Stop();
+    StopTorControl();
     peerLogic.reset();
     g_connman.reset();
-    if (g_txindex) {
-        g_txindex.reset();
-    }
+    g_txindex.reset();
 
-    StopTorControl();
     UnregisterNodeSignals(GetNodeSignals());
     if (fDumpMempoolLater)
         DumpMempool();
