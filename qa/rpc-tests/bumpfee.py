@@ -64,6 +64,7 @@ class BumpFeeTest(BitcoinTestFramework):
         test_dust_to_fee(rbf_node, dest_address)
         test_simple_bumpfee_succeeds(rbf_node, peer_node, dest_address)
         test_segwit_bumpfee_succeeds(rbf_node, dest_address)
+        test_bumpfee_short_signature_succeeds(rbf_node, dest_address)
         test_nonrbf_bumpfee_fails(peer_node, dest_address)
         test_notmine_bumpfee_fails(rbf_node, peer_node, dest_address)
         test_bumpfee_with_descendant_fails(rbf_node, rbf_node_address, dest_address)
@@ -123,6 +124,44 @@ def test_segwit_bumpfee_succeeds(rbf_node, dest_address):
     rbfid = rbf_node.sendrawtransaction(rbfsigned["hex"])
     assert rbfid in rbf_node.getrawmempool()
 
+    bumped_tx = rbf_node.bumpfee(rbfid)
+    assert bumped_tx["txid"] in rbf_node.getrawmempool()
+    assert rbfid not in rbf_node.getrawmempool()
+
+
+def test_bumpfee_short_signature_succeeds(rbf_node, dest_address):
+    # A transaction whose signature came out a byte short, so the bump, signed at the usual
+    # length, is a vbyte larger. With a fixed increment that is small against the fee, the
+    # bump's fee rate was then below the original's and the mempool refused it.
+    segwit_in = next(u for u in rbf_node.listunspent() if u["amount"] == Decimal("10.0000000"))
+    segwit_out = rbf_node.validateaddress(rbf_node.getnewaddress())
+    rbf_node.addwitnessaddress(segwit_out["address"])
+    segwitid = send_to_witness(
+        version=0,
+        node=rbf_node,
+        utxo=segwit_in,
+        pubkey=segwit_out["pubkey"],
+        encode_p2sh=False,
+        amount=Decimal("9.00000000"),
+        sign=True)
+
+    change = get_change_address(rbf_node)
+    signed = []
+    for i in range(10000):
+        rbfraw = rbf_node.createrawtransaction([{
+            'txid': segwitid,
+            'vout': 0,
+            "sequence": BIP125_SEQUENCE_NUMBER
+        }], {dest_address: Decimal("5.00000000") - Decimal(i) / 100000000,
+             change: Decimal("3.00000000")})
+        signed_hex = rbf_node.signrawtransaction(rbfraw)["hex"]
+        signed.append((rbf_node.decoderawtransaction(signed_hex)["vsize"], signed_hex))
+        if i >= 100 and min(signed)[0] < max(signed)[0]:
+            break
+    vsize, signed_hex = min(signed)
+    assert vsize < max(signed)[0]
+
+    rbfid = rbf_node.sendrawtransaction(signed_hex)
     bumped_tx = rbf_node.bumpfee(rbfid)
     assert bumped_tx["txid"] in rbf_node.getrawmempool()
     assert rbfid not in rbf_node.getrawmempool()
@@ -196,15 +235,15 @@ def test_dust_to_fee(rbf_node, dest_address):
 
 
 def test_settxfee(rbf_node, dest_address):
-    # Dogecoin: Increment is fixed, so this test tests for settxfee not making a difference
-    # check that bumpfee reacts correctly to the use of settxfee (paytxfee)
-    # increase feerate by 2.5x, test that fee increased at least 2x
+    # Dogecoin: the increment is fixed, so settxfee makes no difference. The bump is at least
+    # the increment, and more where the old fee rate over the new size needs it.
     rbf_node.settxfee(Decimal("2.00000000"))
     rbfid = create_fund_sign_send(rbf_node, {dest_address: 3.00000000})
     rbftx = rbf_node.gettransaction(rbfid)
     rbf_node.settxfee(Decimal("5.00000000"))
     bumped_tx = rbf_node.bumpfee(rbfid)
-    assert_equal(bumped_tx["fee"], abs(rbftx["fee"]) + Decimal("0.00100000"))
+    assert bumped_tx["fee"] >= abs(rbftx["fee"]) + Decimal("0.00100000")
+    assert bumped_tx["txid"] in rbf_node.getrawmempool()
     rbf_node.settxfee(Decimal("0.00000000"))  # unset paytxfee
 
 
@@ -212,9 +251,10 @@ def test_rebumping(rbf_node, dest_address):
     # check that re-bumping the original tx fails, but bumping the bumper succeeds
     rbf_node.settxfee(Decimal("10.00000000"))
     rbfid = create_fund_sign_send(rbf_node, {dest_address: 8.00000000})
-    bumped = rbf_node.bumpfee(rbfid, {"totalFee": 1000100000})
-    assert_raises_jsonrpc(-4, "already bumped", rbf_node.bumpfee, rbfid, {"totalFee": 1000100000})
-    rbf_node.bumpfee(bumped["txid"], {"totalFee": 1000200000})
+    # each totalFee clears the old fee rate over the new transaction's maximum size
+    bumped = rbf_node.bumpfee(rbfid, {"totalFee": 1010000000})
+    assert_raises_jsonrpc(-4, "already bumped", rbf_node.bumpfee, rbfid, {"totalFee": 1010000000})
+    rbf_node.bumpfee(bumped["txid"], {"totalFee": 1020000000})
     rbf_node.settxfee(Decimal("0.00000000"))
 
 
