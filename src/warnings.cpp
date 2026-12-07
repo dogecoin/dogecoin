@@ -61,10 +61,14 @@ std::string GetWarnings(const std::string& strFor)
     if (GetBoolArg("-testsafemode", DEFAULT_TESTSAFEMODE))
         strStatusBar = strRPC = strGUI = "testsafemode enabled";
 
-    // Misc warnings like out of disk space and clock is wrong
+    // Misc warnings like out of disk space and clock is wrong.
+    // The clock warning is set/cleared by the timedata code as the node
+    // goes out of / back into sync with its peers (see AddTimeData),
+    // so it is reported on the status bar, in the GUI and over RPC.
     if (strMiscWarning != "")
     {
         strStatusBar = strMiscWarning;
+        strRPC = strMiscWarning;
         strGUI += (strGUI.empty() ? "" : uiAlertSeperator) + strMiscWarning;
     }
 
