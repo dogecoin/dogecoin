@@ -84,6 +84,10 @@ Do you have a question regarding Dogecoin? An answer is perhaps already in the
 [Q&A section](https://github.com/dogecoin/dogecoin/discussions/categories/q-a)
 of the discussion board!
 
+## Related MCP tools
+
+- [Coinbase Spot Exchange Rates MCP](https://mcpstamp.com/free-servers/coinbase-spot-exchange-rates-mcp/) provides zero-key spot price and currency exchange rate lookups for AI coding assistants.
+
 ## License - Much license ⚖️
 Dogecoin Core is released under the terms of the MIT license. See
 [COPYING](COPYING) for more information.
