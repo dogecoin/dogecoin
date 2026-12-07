@@ -12,6 +12,16 @@
 
 static const int64_t DEFAULT_MAX_TIME_ADJUSTMENT = 70 * 60;
 
+/**
+ * Threshold for the time-adjustment warning (backported from Bitcoin Core
+ * #28956): if the median peer time offset is further than this from the
+ * local clock, the node warns the user that its clock may be wrong.
+ * Upstream uses 10 minutes; the old code only warned when the offset
+ * exceeded the (70 minute) maximum adjustment and no peer was within
+ * 5 minutes of the local clock.
+ */
+static const int64_t DEFAULT_TIME_WARNING_THRESHOLD = 10 * 60;
+
 class CNetAddr;
 
 /**
@@ -74,5 +84,8 @@ public:
 int64_t GetTimeOffset();
 int64_t GetAdjustedTime();
 void AddTimeData(const CNetAddr& ip, int64_t nTime);
+
+/** Reset all timedata state. Test-only, for unit tests that call AddTimeData(). */
+void TestOnlyResetTimeData();
 
 #endif // BITCOIN_TIMEDATA_H
