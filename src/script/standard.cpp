@@ -10,6 +10,8 @@
 #include "util.h"
 #include "utilstrencodings.h"
 
+#include <iterator>
+
 #include <boost/foreach.hpp>
 
 using namespace std;
@@ -311,7 +313,7 @@ CScript GetScriptForWitness(const CScript& redeemscript)
         if (typ == TX_PUBKEY) {
             unsigned char h160[20];
             CHash160().Write(&vSolutions[0][0], vSolutions[0].size()).Finalize(h160);
-            ret << OP_0 << std::vector<unsigned char>(&h160[0], &h160[20]);
+            ret << OP_0 << std::vector<unsigned char>(std::begin(h160), std::end(h160));
             return ret;
         } else if (typ == TX_PUBKEYHASH) {
            ret << OP_0 << vSolutions[0];
