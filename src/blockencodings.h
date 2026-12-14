@@ -52,12 +52,14 @@ public:
                 }
             }
 
-            uint16_t offset = 0;
+            // offset must hold 65536 after an index of 65535. In 16 bits it
+            // wraps to 0, and the next index escapes the overflow check.
+            uint64_t offset = 0;
             for (size_t j = 0; j < indexes.size(); j++) {
-                if (uint64_t(indexes[j]) + uint64_t(offset) > std::numeric_limits<uint16_t>::max())
+                if (uint64_t(indexes[j]) + offset > std::numeric_limits<uint16_t>::max())
                     throw std::ios_base::failure("indexes overflowed 16 bits");
                 indexes[j] = indexes[j] + offset;
-                offset = indexes[j] + 1;
+                offset = uint64_t(indexes[j]) + 1;
             }
         } else {
             for (size_t i = 0; i < indexes.size(); i++) {
