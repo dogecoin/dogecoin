@@ -115,6 +115,9 @@ void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry, 
         vin.push_back(in);
     }
     entry.pushKV("vin", vin);
+    CAmount totalOut = 0;
+    bool totalOutValid = true;
+
     UniValue vout(UniValue::VARR);
     for (unsigned int i = 0; i < tx.vout.size(); i++) {
         const CTxOut& txout = tx.vout[i];
@@ -125,17 +128,18 @@ void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry, 
         ScriptPubKeyToJSON(txout.scriptPubKey, o, true);
         out.pushKV("scriptPubKey", o);
         vout.push_back(out);
+
+        if (haveUndo) {
+            if (!MoneyRange(txout.nValue) || totalOut > MAX_MONEY - txout.nValue)
+                totalOutValid = false;
+            else
+                totalOut += txout.nValue;
+        }
     }
     entry.pushKV("vout", vout);
 
-    if (haveUndo && totalInValid) {
-        try {
-            const CAmount totalOut = tx.GetValueOut();
-            if (MoneyRange(totalOut) && totalIn >= totalOut && MoneyRange(totalIn - totalOut))
-                entry.pushKV("fee", ValueFromAmount(totalIn - totalOut));
-        } catch (const std::runtime_error&) {
-            // Leave the fee out if the outputs are out of range
-        }
+    if (haveUndo && totalInValid && totalOutValid && totalIn >= totalOut && MoneyRange(totalIn - totalOut)) {
+        entry.pushKV("fee", ValueFromAmount(totalIn - totalOut));
     }
 
     if (!hashBlock.IsNull()) {

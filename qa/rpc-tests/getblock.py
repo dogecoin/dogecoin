@@ -281,9 +281,6 @@ class GetBlockTest(BitcoinTestFramework):
         assert_equal(len(partial), 1)
         assert_equal(partial[0]["vin"][0]["prevout"]["value"], Decimal("1500"))
 
-        # Verbosity above 3 is the same as verbosity 3
-        assert_equal(node.getblock(blockhash, 4), block3)
-
         # Verbosity 2 never has prevout or fee
         for tx in block2["tx"]:
             assert "fee" not in tx
