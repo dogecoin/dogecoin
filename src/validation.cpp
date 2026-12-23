@@ -1242,6 +1242,16 @@ bool IsInitialBlockDownload()
     return false;
 }
 
+bool IsLowWorkHeader(const CBlockIndex& tip, const CBlockIndex& prev, const CBlockHeader& header)
+{
+    const CBlockIndex indexNew(header);
+    const arith_uint256 nTipProof = GetBlockProof(tip);
+    const arith_uint256 nNewProof = GetBlockProof(indexNew);
+    const arith_uint256 nDepthWork = std::min(arith_uint256(nTipProof * LOW_WORK_HEADER_DEPTH), tip.nChainWork);
+    return prev.nChainWork + nNewProof < tip.nChainWork - nDepthWork &&
+           nNewProof * LOW_WORK_HEADER_PROOF_RATIO < nTipProof;
+}
+
 CBlockIndex *pindexBestForkTip = NULL, *pindexBestForkBase = NULL;
 
 static void AlertNotify(const std::string& strMessage)
@@ -3236,6 +3246,18 @@ static bool AcceptBlockHeader(const CBlockHeader& block, CValidationState& state
 
         if (!ContextualCheckBlockHeader(block, state, pindexPrev, GetAdjustedTime()))
             return error("%s: Consensus::ContextualCheckBlockHeader: %s, %s", __func__, hash.ToString(), FormatStateMessage(state));
+
+        // Do not store headers that are both far behind the active chain in
+        // total work and much easier than the tip: they only grow the block
+        // index. Branches with a difficulty close to the tip's are still
+        // accepted, so deep reorgs keep working. Initial block download and
+        // chains that allow min-difficulty blocks are exempt. Bitcoin Core
+        // later replaced this kind of check with headers presync (#25717).
+        if (!chainparams.GetConsensus(pindexPrev->nHeight + 1).fPowAllowMinDifficultyBlocks &&
+            !IsInitialBlockDownload() && chainActive.Tip() != NULL &&
+            IsLowWorkHeader(*chainActive.Tip(), *pindexPrev, block)) {
+            return state.Invalid(error("%s: header %s has too little chain work", __func__, hash.ToString()), 0, "too-little-chainwork");
+        }
 
         if (!pindexPrev->IsValid(BLOCK_VALID_SCRIPTS)) {
             for (const CBlockIndex* failedit : gFailedBlocks) {
