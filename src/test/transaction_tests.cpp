@@ -777,4 +777,25 @@ BOOST_AUTO_TEST_CASE(test_IsStandard)
     BOOST_CHECK(!IsStandardTx(t, reason));
 }
 
+BOOST_AUTO_TEST_CASE(tx_get_value_out_range)
+{
+    CMutableTransaction tx;
+    tx.vout.resize(2);
+
+    tx.vout[0].nValue = 1;
+    tx.vout[1].nValue = 2;
+    BOOST_CHECK_EQUAL(CTransaction(tx).GetValueOut(), 3);
+
+    // A sum past INT64_MAX must be rejected without being computed
+    tx.vout[0].nValue = MAX_MONEY;
+    tx.vout[1].nValue = std::numeric_limits<CAmount>::max();
+    BOOST_CHECK_THROW(CTransaction(tx).GetValueOut(), std::runtime_error);
+
+    tx.vout[1].nValue = 1;
+    BOOST_CHECK_THROW(CTransaction(tx).GetValueOut(), std::runtime_error);
+
+    tx.vout.resize(1);
+    BOOST_CHECK_EQUAL(CTransaction(tx).GetValueOut(), MAX_MONEY);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
