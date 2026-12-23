@@ -106,7 +106,7 @@ testScripts = [
     # vv Tests less than 5m vv
     'p2p-fullblocktest.py',
     'fundrawtransaction.py',
-    #'p2p-compactblocks.py',
+    'p2p-compactblocks.py',
     # 'segwit.py',
     # vv Tests less than 2m vv
     'auxpow.py',
@@ -164,6 +164,7 @@ testScripts = [
     'dustlimits.py',
     'paytxfee.py',
     'feelimit.py',
+    'activatebestchain-race.py',
     'setmaxconnections.py',
     # While fee bumping should work in Doge, these tests depend on free transactions, which we don't support.
     # Disable until we can do a full rewrite of the tests (possibly upstream), or revise fee schedule, or something
