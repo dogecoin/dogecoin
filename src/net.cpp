@@ -1263,7 +1263,6 @@ void CConnman::ThreadSocketHandler()
                 if (pnode->hSocket == INVALID_SOCKET)
                     continue;
 
-                FD_SET(pnode->hSocket, &fdsetError);
                 hSocketMax = std::max(hSocketMax, pnode->hSocket);
                 have_fds = true;
 
@@ -1272,7 +1271,11 @@ void CConnman::ThreadSocketHandler()
                     continue;
                 }
                 if (select_recv) {
+                    // Only watch for exceptional conditions when we are also
+                    // willing to receive, so that a ready error set cannot
+                    // bypass the receive pause above (as in Bitcoin Core #36665).
                     FD_SET(pnode->hSocket, &fdsetRecv);
+                    FD_SET(pnode->hSocket, &fdsetError);
                 }
             }
         }
