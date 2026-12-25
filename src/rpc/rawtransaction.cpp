@@ -23,6 +23,7 @@
 #include "script/standard.h"
 #include "txmempool.h"
 #include "uint256.h"
+#include "undo.h"
 #include "utilstrencodings.h"
 #ifdef ENABLE_WALLET
 #include "wallet/wallet.h"
@@ -60,7 +61,7 @@ void ScriptPubKeyToJSON(const CScript& scriptPubKey, UniValue& out, bool fInclud
     out.pushKV("addresses", a);
 }
 
-void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry)
+void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry, const CTxUndo* txundo = nullptr)
 {
     entry.pushKV("txid", tx.GetHash().GetHex());
     entry.pushKV("hash", tx.GetWitnessHash().GetHex());
@@ -68,6 +69,11 @@ void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry)
     entry.pushKV("vsize", (int)::GetVirtualTransactionSize(tx));
     entry.pushKV("version", tx.nVersion);
     entry.pushKV("locktime", (int64_t)tx.nLockTime);
+
+    // Undo data is only used when it matches this transaction's inputs
+    const bool haveUndo = txundo != nullptr && !tx.IsCoinBase() && txundo->vprevout.size() == tx.vin.size();
+    CAmount totalIn = 0;
+    bool totalInValid = true;
 
     UniValue vin(UniValue::VARR);
     for (unsigned int i = 0; i < tx.vin.size(); i++) {
@@ -91,10 +97,27 @@ void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry)
                 }
                 in.pushKV("txinwitness", txinwitness);
         }
+        if (haveUndo) {
+            const CTxOut& prevout = txundo->vprevout[i].txout;
+            UniValue prev(UniValue::VOBJ);
+            prev.pushKV("value", ValueFromAmount(prevout.nValue));
+            UniValue o(UniValue::VOBJ);
+            ScriptPubKeyToJSON(prevout.scriptPubKey, o, true);
+            prev.pushKV("scriptPubKey", o);
+            in.pushKV("prevout", prev);
+
+            if (!MoneyRange(prevout.nValue) || totalIn > MAX_MONEY - prevout.nValue)
+                totalInValid = false;
+            else
+                totalIn += prevout.nValue;
+        }
         in.pushKV("sequence", (int64_t)txin.nSequence);
         vin.push_back(in);
     }
     entry.pushKV("vin", vin);
+    CAmount totalOut = 0;
+    bool totalOutValid = true;
+
     UniValue vout(UniValue::VARR);
     for (unsigned int i = 0; i < tx.vout.size(); i++) {
         const CTxOut& txout = tx.vout[i];
@@ -105,8 +128,19 @@ void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry)
         ScriptPubKeyToJSON(txout.scriptPubKey, o, true);
         out.pushKV("scriptPubKey", o);
         vout.push_back(out);
+
+        if (haveUndo) {
+            if (!MoneyRange(txout.nValue) || totalOut > MAX_MONEY - txout.nValue)
+                totalOutValid = false;
+            else
+                totalOut += txout.nValue;
+        }
     }
     entry.pushKV("vout", vout);
+
+    if (haveUndo && totalInValid && totalOutValid && totalIn >= totalOut && MoneyRange(totalIn - totalOut)) {
+        entry.pushKV("fee", ValueFromAmount(totalIn - totalOut));
+    }
 
     if (!hashBlock.IsNull()) {
         entry.pushKV("blockhash", hashBlock.GetHex());

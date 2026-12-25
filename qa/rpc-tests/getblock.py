@@ -12,9 +12,13 @@ from test_framework.util import (
     assert_raises_jsonrpc,
     start_node
 )
+from test_framework.blocktools import create_block, create_coinbase
+from decimal import Decimal
+import http.client
 import json
 import os
 import logging
+import urllib.parse
 
 TESTSDIR = os.path.dirname(os.path.realpath(__file__))
 
@@ -160,6 +164,8 @@ class GetBlockTest(BitcoinTestFramework):
                 assert_equal(tx['hex'], self.nodes[0].getrawtransaction(tx['txid']))
                 assert_equal(self.nodes[0].decoderawtransaction(tx['hex'])['txid'], tx['txid'])
 
+        self.test_verbosity_3()
+
         # Test invalid parameters
         assert_raises_jsonrpc(-5, 'Block not found', self.nodes[0].getblock,
                                 blockhash='0')
@@ -172,6 +178,220 @@ class GetBlockTest(BitcoinTestFramework):
 
         # Invalid number of args
         assert_raises_jsonrpc(-1, 'getblock "blockhash" ( verbosity )', self.nodes[0].getblock)
+
+
+    def find_output(self, tx, address):
+        for vout in tx["vout"]:
+            if address in vout["scriptPubKey"].get("addresses", []):
+                return vout["n"]
+        raise AssertionError("output not found")
+
+    def test_verbosity_3(self):
+        node = self.nodes[0]
+
+        # The loaded test chain was submitted, not mined, so mine spendable coins
+        node.generate(110)
+
+        # A transaction with two outputs, later spent by one transaction that
+        # spends both, so one of the spent outputs is not the last remaining
+        # output of its transaction (its undo record has no height)
+        addr_a = node.getnewaddress()
+        addr_b = node.getnewaddress()
+        txid_two_outs = node.sendmany("", {addr_a: 1000, addr_b: 2000})
+        node.generate(1)
+        two_outs = node.getrawtransaction(txid_two_outs, 1)
+        n_a = self.find_output(two_outs, addr_a)
+        n_b = self.find_output(two_outs, addr_b)
+        raw = node.createrawtransaction(
+            [{"txid": txid_two_outs, "vout": n_a}, {"txid": txid_two_outs, "vout": n_b}],
+            {node.getnewaddress(): 2999})
+        txid_spends_both = node.sendrawtransaction(node.signrawtransaction(raw)["hex"])
+        blockhash_both = node.generate(1)[0]
+
+        # A transaction that spends only one output of a transaction that has
+        # other outputs left unspent
+        addr_c = node.getnewaddress()
+        txid_partial_src = node.sendmany("", {addr_c: 1500, node.getnewaddress(): 2500})
+        node.generate(1)
+        partial_src = node.getrawtransaction(txid_partial_src, 1)
+        raw = node.createrawtransaction(
+            [{"txid": txid_partial_src, "vout": self.find_output(partial_src, addr_c)}],
+            {node.getnewaddress(): 1499})
+        txid_partial = node.sendrawtransaction(node.signrawtransaction(raw)["hex"])
+        blockhash = node.generate(1)[0]
+
+        block2 = node.getblock(blockhash, 2)
+        block3 = node.getblock(blockhash, 3)
+
+        # Verbosity 3 is verbosity 2 plus prevout and fee
+        assert_equal(len(block3["tx"]), len(block2["tx"]))
+        assert_equal(block3["tx"][0]["txid"], block2["tx"][0]["txid"])
+
+        # Coinbase has no prevout and no fee
+        assert "fee" not in block3["tx"][0]
+        for vin in block3["tx"][0]["vin"]:
+            assert "prevout" not in vin
+
+        seen = set()
+        for i in range(1, len(block3["tx"])):
+            tx2 = block2["tx"][i]
+            tx3 = block3["tx"][i]
+            seen.add(tx3["txid"])
+
+            # Everything from verbosity 2 is unchanged
+            for key in tx2:
+                if key != "vin":
+                    assert_equal(tx3[key], tx2[key])
+            assert_equal(len(tx3["vin"]), len(tx2["vin"]))
+
+            total_in = Decimal(0)
+            for vin2, vin3 in zip(tx2["vin"], tx3["vin"]):
+                for key in vin2:
+                    assert_equal(vin3[key], vin2[key])
+                prevout = vin3["prevout"]
+                # Only value and scriptPubKey, never height or generated
+                assert_equal(set(prevout.keys()), set(["value", "scriptPubKey"]))
+                prev_tx = node.getrawtransaction(vin3["txid"], 1)
+                spent = prev_tx["vout"][vin3["vout"]]
+                assert_equal(prevout["value"], spent["value"])
+                assert_equal(prevout["scriptPubKey"], spent["scriptPubKey"])
+                total_in += prevout["value"]
+
+            total_out = sum([vout["value"] for vout in tx3["vout"]])
+            assert_equal(tx3["fee"], total_in - total_out)
+            # Fee matches what the wallet reports (wallet fee is negative)
+            assert_equal(tx3["fee"], -node.gettransaction(tx3["txid"])["fee"])
+
+        assert txid_partial in seen
+
+        # The transaction spending both outputs is in the previous block
+        block_both = node.getblock(blockhash_both, 3)
+        both = [tx for tx in block_both["tx"] if tx["txid"] == txid_spends_both]
+        assert_equal(len(both), 1)
+        assert_equal(len(both[0]["vin"]), 2)
+        for vin in both[0]["vin"]:
+            prevout = vin["prevout"]
+            assert_equal(set(prevout.keys()), set(["value", "scriptPubKey"]))
+            spent = two_outs["vout"][vin["vout"]]
+            assert_equal(prevout["value"], spent["value"])
+            assert_equal(prevout["scriptPubKey"], spent["scriptPubKey"])
+        assert_equal(both[0]["fee"], Decimal("1"))
+
+        # The partial spend is in this block, and its prevout is present
+        partial = [tx for tx in block3["tx"] if tx["txid"] == txid_partial]
+        assert_equal(len(partial), 1)
+        assert_equal(partial[0]["vin"][0]["prevout"]["value"], Decimal("1500"))
+
+        # Verbosity 2 never has prevout or fee
+        for tx in block2["tx"]:
+            assert "fee" not in tx
+            for vin in tx["vin"]:
+                assert "prevout" not in vin
+
+        # Genesis block: only a coinbase, no crash, no prevout, no fee
+        genesis = node.getblock(node.getblockhash(0), 3)
+        assert_equal(len(genesis["tx"]), 1)
+        assert "fee" not in genesis["tx"][0]
+        for vin in genesis["tx"][0]["vin"]:
+            assert "prevout" not in vin
+
+        # /rest/block stays the same as verbosity 2
+        url = urllib.parse.urlparse(node.url)
+        conn = http.client.HTTPConnection(url.hostname, url.port)
+        conn.request("GET", "/rest/block/" + blockhash + ".json")
+        rest_block = json.loads(conn.getresponse().read().decode("utf-8"), parse_float=Decimal)
+        assert_equal(rest_block, block2)
+
+        # A coinbase-only block still has undo data, and verbosity 3 succeeds
+        coinbase_only = node.generate(1)[0]
+        coinbase_only_3 = node.getblock(coinbase_only, 3)
+        assert_equal(len(coinbase_only_3["tx"]), 1)
+        assert "fee" not in coinbase_only_3["tx"][0]
+        for vin in coinbase_only_3["tx"][0]["vin"]:
+            assert "prevout" not in vin
+
+        # A side-chain block that was never connected has no undo data.
+        # Build a sibling of the tip and submit it; it must not become the tip.
+        tip = node.getbestblockhash()
+        tip_header = node.getblock(tip, 1)
+        parent = tip_header["previousblockhash"]
+        sibling = create_block(int(parent, 16), create_coinbase(tip_header["height"]), tip_header["time"] + 1)
+        sibling.nNonce = tip_header["nonce"] + 1
+        sibling.solve()
+        submitted = node.submitblock(sibling.serialize().hex())
+        assert submitted in (None, "inconclusive")
+        assert_equal(node.getbestblockhash(), tip)
+        side_tips = [t for t in node.getchaintips() if t["status"] in ("valid-fork", "valid-headers")]
+        assert_equal(len(side_tips), 1)
+        side_hash = side_tips[0]["hash"]
+        side = node.getblock(side_hash, 3)
+        assert_equal(side["confirmations"], -1)
+        assert "fee" not in side["tx"][0]
+        for vin in side["tx"][0]["vin"]:
+            assert "prevout" not in vin
+
+        # A block that was connected and later reorged off keeps its undo data
+        stale_hash = blockhash_both
+        stale_before = node.getblock(stale_hash, 3)
+        height_before = node.getblockcount()
+        node.invalidateblock(stale_hash)
+        node.generate(height_before - node.getblockcount() + 1)
+        node.reconsiderblock(stale_hash)
+        stale = node.getblock(stale_hash, 3)
+        assert_equal(stale["confirmations"], -1)
+        assert_equal(stale["tx"][1].get("fee"), stale_before["tx"][1].get("fee"))
+        assert "prevout" in stale["tx"][1]["vin"][0]
+
+        # If undo data should be on disk but the undo file is gone, verbosity 3
+        # returns an error. Verbosity 0, 1 and 2 still succeed.
+        blocks_dir = os.path.join(self.options.tmpdir, "node0", "regtest", "blocks")
+        rev_path = os.path.join(blocks_dir, "rev00000.dat")
+        with open(rev_path, "rb") as rev_file:
+            rev_backup = rev_file.read()
+        active = node.getbestblockhash()
+        os.remove(rev_path)
+        try:
+            node.getblock(active, 0)
+            node.getblock(active, 1)
+            node.getblock(active, 2)
+            assert_raises_jsonrpc(-1, "Can't read undo data from disk", node.getblock, active, 3)
+            # Genesis has no undo data, so it still omits prevout and fee
+            genesis_missing = node.getblock(node.getblockhash(0), 3)
+            assert "fee" not in genesis_missing["tx"][0]
+        finally:
+            with open(rev_path, "wb") as rev_file:
+                rev_file.write(rev_backup)
+
+        # A corrupted undo file is also an error at verbosity 3
+        corrupted = bytearray(rev_backup)
+        corrupted[12] ^= 0xff  # inside the first undo record, not the preallocated tail
+        with open(rev_path, "wb") as rev_file:
+            rev_file.write(corrupted)
+        try:
+            failed = False
+            try:
+                node.getblock(active, 3)
+            except Exception as e:
+                failed = "Can't read undo data from disk" in str(e)
+            # The flipped byte may belong to another block, so check every
+            # active-chain block that is expected to have undo data.
+            if not failed:
+                for height in range(1, node.getblockcount() + 1):
+                    try:
+                        node.getblock(node.getblockhash(height), 3)
+                    except Exception as e:
+                        if "Can't read undo data from disk" in str(e):
+                            failed = True
+                            break
+            assert failed
+            node.getblock(active, 2)
+        finally:
+            with open(rev_path, "wb") as rev_file:
+                rev_file.write(rev_backup)
+
+        # Restored undo data works again
+        restored = node.getblock(active, 3)
+        assert_equal(restored["hash"], active)
 
 
 if __name__ == '__main__':

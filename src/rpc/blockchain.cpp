@@ -47,7 +47,7 @@ static std::mutex cs_blockchange;
 static std::condition_variable cond_blockchange;
 static CUpdatedBlock latestblock;
 
-extern void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry);
+extern void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry, const CTxUndo* txundo = nullptr);
 void ScriptPubKeyToJSON(const CScript& scriptPubKey, UniValue& out, bool fIncludeHex);
 
 double GetDifficulty(const CBlockIndex* blockindex)
@@ -145,7 +145,7 @@ UniValue blockheaderToJSON(const CBlockIndex* blockindex)
     return result;
 }
 
-UniValue blockToJSON(const CBlock& block, const CBlockIndex* blockindex, bool txDetails = false)
+UniValue blockToJSON(const CBlock& block, const CBlockIndex* blockindex, bool txDetails = false, const CBlockUndo* blockundo = nullptr)
 {
     UniValue result(UniValue::VOBJ);
     result.pushKV("hash", blockindex->GetBlockHash().GetHex());
@@ -162,13 +162,16 @@ UniValue blockToJSON(const CBlock& block, const CBlockIndex* blockindex, bool tx
     result.pushKV("versionHex", strprintf("%08x", block.nVersion));
     result.pushKV("merkleroot", block.hashMerkleRoot.GetHex());
     UniValue txs(UniValue::VARR);
-    for(const auto& tx : block.vtx)
+    for (size_t i = 0; i < block.vtx.size(); i++)
     {
+        const auto& tx = block.vtx[i];
         if(txDetails)
         {
             UniValue objTx(UniValue::VOBJ);
             objTx.pushKV("hex", EncodeHexTx(*tx, RPCSerializationFlags()));
-            TxToJSON(*tx, uint256(), objTx);
+            // The coinbase (i == 0) has no undo data
+            const CTxUndo* txundo = (blockundo != nullptr && i > 0) ? &blockundo->vtxundo[i - 1] : nullptr;
+            TxToJSON(*tx, uint256(), objTx, txundo);
             txs.push_back(objTx);
         }
         else
@@ -780,9 +783,11 @@ UniValue getblock(const JSONRPCRequest& request)
             "\nIf verbosity is 0, returns a string that is serialized, hex-encoded data for block 'hash'.\n"
             "If verbosity is 1, returns an Object with information about block <hash>.\n"
             "If verbosity is 2, returns an Object with information about block <hash> and information about each transaction. \n"
+            "If verbosity is 3, returns an Object with information about block <hash>, information about each transaction, the spent output of each input and the transaction fee.\n"
+            "If the block has no undo data, prevout and fee are omitted. If undo data is expected but cannot be read, an error is returned. \n"
             "\nArguments:\n"
             "1. \"blockhash\"          (string, required) The block hash\n"
-            "2. verbosity              (numeric, optional, default=1) 0 for hex encoded data, 1 for a json object, and 2 for json object with transaction data\n"
+            "2. verbosity              (numeric, optional, default=1) 0 for hex encoded data, 1 for a json object, 2 for json object with transaction data, and 3 for json object with transaction data, spent outputs and fees\n"
             "\nResult (for verbosity = 0):\n"
             "\"data\"             (string) A string that is serialized, hex-encoded data for block 'hash'.\n"
             "\nResult (for verbosity = 1):\n"
@@ -821,6 +826,36 @@ UniValue getblock(const JSONRPCRequest& request)
             "  ],\n"
             "  ,...                     Same output as verbosity = 1.\n"
             "}\n"
+            "\nResult (for verbosity = 3):\n"
+            "{\n"
+            "  ...,                     Same output as verbosity = 2.\n"
+            "  \"tx\" : [               (array of Objects)\n"
+            "    {\n"
+            "      ...,                 Same output as verbosity = 2.\n"
+            "      \"vin\" : [           (array of Objects)\n"
+            "        {\n"
+            "          ...,             Same output as verbosity = 2.\n"
+            "          \"prevout\" : {   (json object) The output spent by this input. Only if undo data is available\n"
+            "            \"value\" : x.xxx,          (numeric) The value in DOGE\n"
+            "            \"scriptPubKey\" : {        (json object)\n"
+            "              \"asm\" : \"asm\",          (string)\n"
+            "              \"hex\" : \"hex\",          (string)\n"
+            "              \"reqSigs\" : n,          (numeric) Number of required signatures\n"
+            "              \"type\" : \"pubkeyhash\",  (string) The type, eg pubkeyhash\n"
+            "              \"addresses\" : [         (json array of string)\n"
+            "                \"address\"             (string) dogecoin address\n"
+            "                ,...\n"
+            "              ]\n"
+            "            }\n"
+            "          }\n"
+            "        }\n"
+            "        ,...\n"
+            "      ],\n"
+            "      \"fee\" : x.xxx      (numeric) The transaction fee in DOGE. Not present for the coinbase, and only if undo data is available\n"
+            "    }\n"
+            "    ,...\n"
+            "  ]\n"
+            "}\n"
             "\nExamples:\n"
             + HelpExampleCli("getblock", "\"00000000c937983704a73af28acdec37b049d214adbda81d7e2a3dd146f6ed09\"")
             + HelpExampleRpc("getblock", "\"00000000c937983704a73af28acdec37b049d214adbda81d7e2a3dd146f6ed09\"")
@@ -840,6 +875,8 @@ UniValue getblock(const JSONRPCRequest& request)
 
     CBlock block;
     const CBlockIndex* pblockindex;
+    CBlockUndo blockUndo;
+    bool haveUndo = false;
     {
         LOCK(cs_main);
 
@@ -849,6 +886,24 @@ UniValue getblock(const JSONRPCRequest& request)
         pblockindex = mapBlockIndex[hash];
 
         block = GetBlockChecked(pblockindex);
+
+        // Verbosity 3 adds spent outputs and fees from the undo data.
+        // Blocks that have no undo data (genesis, or never connected) omit
+        // prevout and fee. If the index says undo data is available but it
+        // cannot be read or does not match the block, return an error.
+        if (verbosity >= 3 && pblockindex->nHeight > 0 && pblockindex->pprev != nullptr &&
+            (pblockindex->nStatus & BLOCK_HAVE_UNDO)) {
+            if (!UndoReadFromDisk(blockUndo, pblockindex->GetUndoPos(), pblockindex->pprev->GetBlockHash()) ||
+                blockUndo.vtxundo.size() + 1 != block.vtx.size()) {
+                throw JSONRPCError(RPC_MISC_ERROR, "Can't read undo data from disk");
+            }
+            for (size_t i = 1; i < block.vtx.size(); ++i) {
+                if (blockUndo.vtxundo[i - 1].vprevout.size() != block.vtx[i]->vin.size()) {
+                    throw JSONRPCError(RPC_MISC_ERROR, "Can't read undo data from disk");
+                }
+            }
+            haveUndo = true;
+        }
     }
 
     if (verbosity <= 0)
@@ -859,7 +914,7 @@ UniValue getblock(const JSONRPCRequest& request)
         return strHex;
     }
 
-    return blockToJSON(block, pblockindex, verbosity >= 2);
+    return blockToJSON(block, pblockindex, verbosity >= 2, haveUndo ? &blockUndo : nullptr);
 }
 
 struct CCoinsStats
