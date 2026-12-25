@@ -783,7 +783,8 @@ UniValue getblock(const JSONRPCRequest& request)
             "\nIf verbosity is 0, returns a string that is serialized, hex-encoded data for block 'hash'.\n"
             "If verbosity is 1, returns an Object with information about block <hash>.\n"
             "If verbosity is 2, returns an Object with information about block <hash> and information about each transaction. \n"
-            "If verbosity is 3, returns an Object with information about block <hash>, information about each transaction, the spent output of each input and the transaction fee. \n"
+            "If verbosity is 3, returns an Object with information about block <hash>, information about each transaction, the spent output of each input and the transaction fee.\n"
+            "If the block has no undo data, prevout and fee are omitted. If undo data is expected but cannot be read, an error is returned. \n"
             "\nArguments:\n"
             "1. \"blockhash\"          (string, required) The block hash\n"
             "2. verbosity              (numeric, optional, default=1) 0 for hex encoded data, 1 for a json object, 2 for json object with transaction data, and 3 for json object with transaction data, spent outputs and fees\n"
@@ -887,12 +888,21 @@ UniValue getblock(const JSONRPCRequest& request)
         block = GetBlockChecked(pblockindex);
 
         // Verbosity 3 adds spent outputs and fees from the undo data.
-        // If the undo data is missing or unreadable, it is left out.
-        // The genesis block has no undo data.
+        // Blocks that have no undo data (genesis, or never connected) omit
+        // prevout and fee. If the index says undo data is available but it
+        // cannot be read or does not match the block, return an error.
         if (verbosity >= 3 && pblockindex->nHeight > 0 && pblockindex->pprev != nullptr &&
-            (pblockindex->nStatus & BLOCK_HAVE_UNDO) && !pblockindex->GetUndoPos().IsNull()) {
-            haveUndo = UndoReadFromDisk(blockUndo, pblockindex->GetUndoPos(), pblockindex->pprev->GetBlockHash()) &&
-                       blockUndo.vtxundo.size() + 1 == block.vtx.size();
+            (pblockindex->nStatus & BLOCK_HAVE_UNDO)) {
+            if (!UndoReadFromDisk(blockUndo, pblockindex->GetUndoPos(), pblockindex->pprev->GetBlockHash()) ||
+                blockUndo.vtxundo.size() + 1 != block.vtx.size()) {
+                throw JSONRPCError(RPC_MISC_ERROR, "Can't read undo data from disk");
+            }
+            for (size_t i = 1; i < block.vtx.size(); ++i) {
+                if (blockUndo.vtxundo[i - 1].vprevout.size() != block.vtx[i]->vin.size()) {
+                    throw JSONRPCError(RPC_MISC_ERROR, "Can't read undo data from disk");
+                }
+            }
+            haveUndo = true;
         }
     }
 

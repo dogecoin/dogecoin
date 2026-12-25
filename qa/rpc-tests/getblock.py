@@ -12,6 +12,7 @@ from test_framework.util import (
     assert_raises_jsonrpc,
     start_node
 )
+from test_framework.blocktools import create_block, create_coinbase
 from decimal import Decimal
 import http.client
 import json
@@ -300,6 +301,97 @@ class GetBlockTest(BitcoinTestFramework):
         conn.request("GET", "/rest/block/" + blockhash + ".json")
         rest_block = json.loads(conn.getresponse().read().decode("utf-8"), parse_float=Decimal)
         assert_equal(rest_block, block2)
+
+        # A coinbase-only block still has undo data, and verbosity 3 succeeds
+        coinbase_only = node.generate(1)[0]
+        coinbase_only_3 = node.getblock(coinbase_only, 3)
+        assert_equal(len(coinbase_only_3["tx"]), 1)
+        assert "fee" not in coinbase_only_3["tx"][0]
+        for vin in coinbase_only_3["tx"][0]["vin"]:
+            assert "prevout" not in vin
+
+        # A side-chain block that was never connected has no undo data.
+        # Build a sibling of the tip and submit it; it must not become the tip.
+        tip = node.getbestblockhash()
+        tip_header = node.getblock(tip, 1)
+        parent = tip_header["previousblockhash"]
+        sibling = create_block(int(parent, 16), create_coinbase(tip_header["height"]), tip_header["time"] + 1)
+        sibling.nNonce = tip_header["nonce"] + 1
+        sibling.solve()
+        submitted = node.submitblock(sibling.serialize().hex())
+        assert submitted in (None, "inconclusive")
+        assert_equal(node.getbestblockhash(), tip)
+        side_tips = [t for t in node.getchaintips() if t["status"] in ("valid-fork", "valid-headers")]
+        assert_equal(len(side_tips), 1)
+        side_hash = side_tips[0]["hash"]
+        side = node.getblock(side_hash, 3)
+        assert_equal(side["confirmations"], -1)
+        assert "fee" not in side["tx"][0]
+        for vin in side["tx"][0]["vin"]:
+            assert "prevout" not in vin
+
+        # A block that was connected and later reorged off keeps its undo data
+        stale_hash = blockhash_both
+        stale_before = node.getblock(stale_hash, 3)
+        height_before = node.getblockcount()
+        node.invalidateblock(stale_hash)
+        node.generate(height_before - node.getblockcount() + 1)
+        node.reconsiderblock(stale_hash)
+        stale = node.getblock(stale_hash, 3)
+        assert_equal(stale["confirmations"], -1)
+        assert_equal(stale["tx"][1].get("fee"), stale_before["tx"][1].get("fee"))
+        assert "prevout" in stale["tx"][1]["vin"][0]
+
+        # If undo data should be on disk but the undo file is gone, verbosity 3
+        # returns an error. Verbosity 0, 1 and 2 still succeed.
+        blocks_dir = os.path.join(self.options.tmpdir, "node0", "regtest", "blocks")
+        rev_path = os.path.join(blocks_dir, "rev00000.dat")
+        with open(rev_path, "rb") as rev_file:
+            rev_backup = rev_file.read()
+        active = node.getbestblockhash()
+        os.remove(rev_path)
+        try:
+            node.getblock(active, 0)
+            node.getblock(active, 1)
+            node.getblock(active, 2)
+            assert_raises_jsonrpc(-1, "Can't read undo data from disk", node.getblock, active, 3)
+            # Genesis has no undo data, so it still omits prevout and fee
+            genesis_missing = node.getblock(node.getblockhash(0), 3)
+            assert "fee" not in genesis_missing["tx"][0]
+        finally:
+            with open(rev_path, "wb") as rev_file:
+                rev_file.write(rev_backup)
+
+        # A corrupted undo file is also an error at verbosity 3
+        corrupted = bytearray(rev_backup)
+        corrupted[12] ^= 0xff  # inside the first undo record, not the preallocated tail
+        with open(rev_path, "wb") as rev_file:
+            rev_file.write(corrupted)
+        try:
+            failed = False
+            try:
+                node.getblock(active, 3)
+            except Exception as e:
+                failed = "Can't read undo data from disk" in str(e)
+            # The flipped byte may belong to another block, so check every
+            # active-chain block that is expected to have undo data.
+            if not failed:
+                for height in range(1, node.getblockcount() + 1):
+                    try:
+                        node.getblock(node.getblockhash(height), 3)
+                    except Exception as e:
+                        if "Can't read undo data from disk" in str(e):
+                            failed = True
+                            break
+            assert failed
+            node.getblock(active, 2)
+        finally:
+            with open(rev_path, "wb") as rev_file:
+                rev_file.write(rev_backup)
+
+        # Restored undo data works again
+        restored = node.getblock(active, 3)
+        assert_equal(restored["hash"], active)
 
 
 if __name__ == '__main__':
