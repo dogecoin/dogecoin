@@ -10,6 +10,7 @@
 #include "arith_uint256.h"
 #include "blockencodings.h"
 #include "chainparams.h"
+#include "consensus/merkle.h"
 #include "consensus/validation.h"
 #include "hash.h"
 #include "init.h"
@@ -2557,6 +2558,24 @@ bool static ProcessMessage(CNode* pfrom, const std::string& strCommand, CDataStr
         // conditions in AcceptBlock().
         bool forceProcessing = pfrom->fWhitelisted && !IsInitialBlockDownload();
         const uint256 hash(pblock->GetHash());
+        {
+            // A copy whose transactions do not give its header's merkle root is the doing of
+            // the peer that sent it. Left to BlockChecked, it was put on whichever peer
+            // mapBlockSource had for the hash, which is the first that sent the block.
+            bool fMutated = false;
+            const uint256 hashMerkleRoot2 = BlockMerkleRoot(*pblock, &fMutated);
+            if (pblock->hashMerkleRoot != hashMerkleRoot2 || fMutated) {
+                LOCK(cs_main);
+                LogPrint("net", "received a damaged copy of block %s peer=%d\n", hash.ToString(), pfrom->id);
+                std::map<uint256, std::pair<NodeId, std::list<QueuedBlock>::iterator> >::iterator it = mapBlocksInFlight.find(hash);
+                if (it != mapBlocksInFlight.end() && it->second.first == pfrom->GetId())
+                    MarkBlockAsReceived(hash);
+                CBlockReject reject = {(unsigned char)REJECT_INVALID, pblock->hashMerkleRoot != hashMerkleRoot2 ? "bad-txnmrklroot" : "bad-txns-duplicate", hash};
+                State(pfrom->GetId())->rejects.push_back(reject);
+                Misbehaving(pfrom->GetId(), 100);
+                return true;
+            }
+        }
         {
             LOCK(cs_main);
             // Also always process if we requested the block explicitly, as we may
