@@ -15,6 +15,8 @@
 
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.util import *
+from test_framework.blocktools import create_block, create_coinbase
+from test_framework.mininode import ToHex
 
 
 class ReconsiderBlockSiblingTest(BitcoinTestFramework):
@@ -26,6 +28,14 @@ class ReconsiderBlockSiblingTest(BitcoinTestFramework):
     def setup_network(self, split=False):
         self.nodes = start_nodes(1, self.options.tmpdir)
         self.is_network_split = False
+
+    def block(self, parent, height, value=1):
+        coinbase = create_coinbase(height)
+        coinbase.vout[0].nValue *= value
+        coinbase.rehash()
+        block = create_block(int(parent, 16), coinbase, self.nodes[0].getblockheader(parent)['time'] + 1)
+        block.solve()
+        return block
 
     def tips(self):
         return sorted((tip['height'], tip['status']) for tip in self.nodes[0].getchaintips())
@@ -59,6 +69,31 @@ class ReconsiderBlockSiblingTest(BitcoinTestFramework):
         assert_equal(self.tips(), [(10, 'valid-fork'), (11, 'active')])
         node.generate(1)
         assert_equal(node.getblockcount(), 12)
+
+        # an invalid block is named after an ancestor was invalidated: its ancestors are
+        # connected again, it fails again, and the tip it leaves is a candidate
+        top = node.getbestblockhash()
+        bad = self.block(top, 13, 3)
+        assert_equal(node.submitblock(ToHex(bad)), 'bad-cb-amount')
+        node.invalidateblock(node.getblockhash(9))
+        assert_equal(node.getbestblockhash(), tip)
+        node.reconsiderblock(bad.hash)
+        assert_equal(node.getbestblockhash(), top)
+        assert (13, 'invalid') in self.tips()
+        node.generate(1)
+        assert_equal(node.getblockcount(), 13)
+
+        # a block that was invalidated and reconsidered is no longer remembered as failed:
+        # a header above it on a branch that was never connected is taken
+        named = node.getblockhash(12)
+        node.invalidateblock(named)
+        node.reconsiderblock(named)
+        assert_equal(node.getblockcount(), 13)
+        first = self.block(named, 13)
+        assert_equal(node.submitblock(ToHex(first)), 'inconclusive')
+        second = self.block(first.hash, 14)
+        assert_equal(node.submitblock(ToHex(second)), None)
+        assert_equal(node.getbestblockhash(), second.hash)
 
 
 if __name__ == '__main__':
