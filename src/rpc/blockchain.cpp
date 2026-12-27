@@ -1506,6 +1506,7 @@ UniValue reconsiderblock(const JSONRPCRequest& request)
             "reconsiderblock \"blockhash\"\n"
             "\nRemoves invalidity status of a block and its descendants, reconsider them for activation.\n"
             "This can be used to undo the effects of invalidateblock.\n"
+            "A block on another branch that was invalidated with one of its ancestors stays invalid until it is named.\n"
             "\nArguments:\n"
             "1. \"blockhash\"   (string, required) the hash of the block to reconsider\n"
             "\nResult:\n"
