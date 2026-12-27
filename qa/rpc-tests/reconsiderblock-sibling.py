@@ -40,6 +40,9 @@ class ReconsiderBlockSiblingTest(BitcoinTestFramework):
     def tips(self):
         return sorted((tip['height'], tip['status']) for tip in self.nodes[0].getchaintips())
 
+    def status(self, block):
+        return [tip['status'] for tip in self.nodes[0].getchaintips() if tip['hash'] == block][0]
+
     def run_test(self):
         node = self.nodes[0]
         node.generate(10)
@@ -94,6 +97,24 @@ class ReconsiderBlockSiblingTest(BitcoinTestFramework):
         second = self.block(first.hash, 14)
         assert_equal(node.submitblock(ToHex(second)), None)
         assert_equal(node.getbestblockhash(), second.hash)
+
+        # a branch that was never connected is marked failed when the node looks for
+        # the best chain, and a restart reads that back
+        side = self.block(node.getblockhash(11), 12)
+        assert_equal(node.submitblock(ToHex(side)), 'inconclusive')
+        stop_nodes(self.nodes)
+        self.nodes = start_nodes(1, self.options.tmpdir)
+        node = self.nodes[0]
+        node.invalidateblock(node.getblockhash(10))
+        node.reconsiderblock(second.hash)
+        assert_equal(node.getbestblockhash(), second.hash)
+        assert_equal(self.status(side.hash), 'invalid')
+        stop_nodes(self.nodes)
+        self.nodes = start_nodes(1, self.options.tmpdir)
+        node = self.nodes[0]
+        assert_equal(self.status(side.hash), 'invalid')
+        node.reconsiderblock(side.hash)
+        assert_equal(self.status(side.hash), 'valid-headers')
 
 
 if __name__ == '__main__':
