@@ -2554,51 +2554,60 @@ bool ActivateBestChain(CValidationState &state, const CChainParams& chainparams,
     do {
 
         const CBlockIndex *pindexFork;
-        ConnectTrace connectTrace;
         bool fInitialDownload;
         {
             LOCK(cs_main);
-            { // TODO: Tempoarily ensure that mempool removals are notified before
-              // connected transactions.  This shouldn't matter, but the abandoned
-              // state of transactions in our wallet is currently cleared when we
-              // receive another notification and there is a race condition where
-              // notification of a connected conflict might cause an outside process
-              // to abandon a transaction and then have it inadvertently cleared by
-              // the notification that the conflicted transaction was evicted.
-            MemPoolConflictRemovalTracker mrt(mempool);
             CBlockIndex *pindexOldTip = chainActive.Tip();
-            if (pindexMostWork == NULL) {
-                pindexMostWork = FindMostWorkChain();
-            }
+            bool fConnected = false;
+            do {
+                // cs_main is not released with the tip behind where it was: what
+                // setBlockIndexCandidates holds was pruned against the old tip.
+                ConnectTrace connectTrace;
+                { // TODO: Tempoarily ensure that mempool removals are notified before
+                  // connected transactions.  This shouldn't matter, but the abandoned
+                  // state of transactions in our wallet is currently cleared when we
+                  // receive another notification and there is a race condition where
+                  // notification of a connected conflict might cause an outside process
+                  // to abandon a transaction and then have it inadvertently cleared by
+                  // the notification that the conflicted transaction was evicted.
+                MemPoolConflictRemovalTracker mrt(mempool);
+                if (pindexMostWork == NULL) {
+                    pindexMostWork = FindMostWorkChain();
+                }
 
-            // Whether we have anything to do at all.
-            if (pindexMostWork == NULL || pindexMostWork == chainActive.Tip())
+                // Whether we have anything to do at all.
+                if (pindexMostWork == NULL || pindexMostWork == chainActive.Tip())
+                    break;
+
+                bool fInvalidFound = false;
+                std::shared_ptr<const CBlock> nullBlockPtr;
+                if (!ActivateBestChainStep(state, chainparams, pindexMostWork, pblock && pblock->GetHash() == pindexMostWork->GetBlockHash() ? pblock : nullBlockPtr, fInvalidFound, connectTrace))
+                    return false;
+                fConnected = true;
+
+                if (fInvalidFound) {
+                    // Wipe cache, we may need another branch now.
+                    pindexMostWork = NULL;
+                }
+                pindexNewTip = chainActive.Tip();
+
+                // throw all transactions though the signal-interface
+
+                } // MemPoolConflictRemovalTracker destroyed and conflict evictions are notified
+
+                // Transactions in the connected block are notified
+                for (const auto& pair : connectTrace.blocksConnected) {
+                    assert(pair.second);
+                    const CBlock& block = *(pair.second);
+                    for (unsigned int i = 0; i < block.vtx.size(); i++)
+                        GetMainSignals().SyncTransaction(*block.vtx[i], pair.first, i);
+                }
+            } while (!chainActive.Tip() || (pindexOldTip && CBlockIndexWorkComparator()(chainActive.Tip(), pindexOldTip)));
+            if (!fConnected)
                 return true;
 
-            bool fInvalidFound = false;
-            std::shared_ptr<const CBlock> nullBlockPtr;
-            if (!ActivateBestChainStep(state, chainparams, pindexMostWork, pblock && pblock->GetHash() == pindexMostWork->GetBlockHash() ? pblock : nullBlockPtr, fInvalidFound, connectTrace))
-                return false;
-
-            if (fInvalidFound) {
-                // Wipe cache, we may need another branch now.
-                pindexMostWork = NULL;
-            }
-            pindexNewTip = chainActive.Tip();
             pindexFork = chainActive.FindFork(pindexOldTip);
             fInitialDownload = IsInitialBlockDownload();
-
-            // throw all transactions though the signal-interface
-
-            } // MemPoolConflictRemovalTracker destroyed and conflict evictions are notified
-
-            // Transactions in the connected block are notified
-            for (const auto& pair : connectTrace.blocksConnected) {
-                assert(pair.second);
-                const CBlock& block = *(pair.second);
-                for (unsigned int i = 0; i < block.vtx.size(); i++)
-                    GetMainSignals().SyncTransaction(*block.vtx[i], pair.first, i);
-            }
         }
         // When we reach this point, we switched to a new tip (stored in pindexNewTip).
 
