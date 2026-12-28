@@ -2667,7 +2667,10 @@ bool PreciousBlock(CValidationState& state, const CChainParams& params, CBlockIn
 
 bool InvalidateBlock(CValidationState& state, const CChainParams& chainparams, CBlockIndex *pindex)
 {
-    AssertLockHeld(cs_main);
+    AssertLockNotHeld(cs_main);
+
+    // Not while ActivateBestChain works towards a block this may mark failed.
+    LOCK2(cs_activatebestchain, cs_main);
 
     // We first disconnect backwards and then mark the blocks as invalid.
     // This prevents a case where pruned nodes may fail to invalidateblock
