@@ -2529,6 +2529,9 @@ static void NotifyHeaderTip() {
     }
 }
 
+/** Held for the whole of ActivateBestChain, and taken before cs_main. */
+static CCriticalSection cs_activatebestchain;
+
 /**
  * Make the best chain active, in multiple steps. The result is either failure
  * or an activated best chain. pblock is either NULL or a pointer to a block
@@ -2539,57 +2542,73 @@ bool ActivateBestChain(CValidationState &state, const CChainParams& chainparams,
     // far from a guarantee. Things in the P2P/RPC will often end up calling
     // us in the middle of ProcessNewBlock - do not assume pblock is set
     // sanely for performance or correctness!
+    AssertLockNotHeld(cs_main);
+
+    // ABC maintains a fair degree of expensive-to-calculate internal state
+    // because this function periodically releases cs_main so that it does not lock up other threads for too long
+    // during large connects - and to allow for e.g. the callback queue to drain
+    // we use cs_activatebestchain to enforce mutual exclusion so that only one caller may execute this function at a time
+    LOCK(cs_activatebestchain);
 
     CBlockIndex *pindexMostWork = NULL;
     CBlockIndex *pindexNewTip = NULL;
     do {
 
         const CBlockIndex *pindexFork;
-        ConnectTrace connectTrace;
         bool fInitialDownload;
         {
             LOCK(cs_main);
-            { // TODO: Tempoarily ensure that mempool removals are notified before
-              // connected transactions.  This shouldn't matter, but the abandoned
-              // state of transactions in our wallet is currently cleared when we
-              // receive another notification and there is a race condition where
-              // notification of a connected conflict might cause an outside process
-              // to abandon a transaction and then have it inadvertently cleared by
-              // the notification that the conflicted transaction was evicted.
-            MemPoolConflictRemovalTracker mrt(mempool);
             CBlockIndex *pindexOldTip = chainActive.Tip();
-            if (pindexMostWork == NULL) {
-                pindexMostWork = FindMostWorkChain();
-            }
+            bool fConnected = false;
+            do {
+                // cs_main is not released with the tip behind where it was: what
+                // setBlockIndexCandidates holds was pruned against the old tip.
+                ConnectTrace connectTrace;
+                { // TODO: Tempoarily ensure that mempool removals are notified before
+                  // connected transactions.  This shouldn't matter, but the abandoned
+                  // state of transactions in our wallet is currently cleared when we
+                  // receive another notification and there is a race condition where
+                  // notification of a connected conflict might cause an outside process
+                  // to abandon a transaction and then have it inadvertently cleared by
+                  // the notification that the conflicted transaction was evicted.
+                MemPoolConflictRemovalTracker mrt(mempool);
+                if (pindexMostWork == NULL) {
+                    pindexMostWork = FindMostWorkChain();
+                }
 
-            // Whether we have anything to do at all.
-            if (pindexMostWork == NULL || pindexMostWork == chainActive.Tip())
+                // Whether we have anything to do at all.
+                if (pindexMostWork == NULL || pindexMostWork == chainActive.Tip())
+                    break;
+
+                bool fInvalidFound = false;
+                std::shared_ptr<const CBlock> nullBlockPtr;
+                if (!ActivateBestChainStep(state, chainparams, pindexMostWork, pblock && pblock->GetHash() == pindexMostWork->GetBlockHash() ? pblock : nullBlockPtr, fInvalidFound, connectTrace))
+                    return false;
+                fConnected = true;
+
+                if (fInvalidFound) {
+                    // Wipe cache, we may need another branch now.
+                    pindexMostWork = NULL;
+                }
+                pindexNewTip = chainActive.Tip();
+
+                // throw all transactions though the signal-interface
+
+                } // MemPoolConflictRemovalTracker destroyed and conflict evictions are notified
+
+                // Transactions in the connected block are notified
+                for (const auto& pair : connectTrace.blocksConnected) {
+                    assert(pair.second);
+                    const CBlock& block = *(pair.second);
+                    for (unsigned int i = 0; i < block.vtx.size(); i++)
+                        GetMainSignals().SyncTransaction(*block.vtx[i], pair.first, i);
+                }
+            } while (!chainActive.Tip() || (pindexOldTip && CBlockIndexWorkComparator()(chainActive.Tip(), pindexOldTip)));
+            if (!fConnected)
                 return true;
 
-            bool fInvalidFound = false;
-            std::shared_ptr<const CBlock> nullBlockPtr;
-            if (!ActivateBestChainStep(state, chainparams, pindexMostWork, pblock && pblock->GetHash() == pindexMostWork->GetBlockHash() ? pblock : nullBlockPtr, fInvalidFound, connectTrace))
-                return false;
-
-            if (fInvalidFound) {
-                // Wipe cache, we may need another branch now.
-                pindexMostWork = NULL;
-            }
-            pindexNewTip = chainActive.Tip();
             pindexFork = chainActive.FindFork(pindexOldTip);
             fInitialDownload = IsInitialBlockDownload();
-
-            // throw all transactions though the signal-interface
-
-            } // MemPoolConflictRemovalTracker destroyed and conflict evictions are notified
-
-            // Transactions in the connected block are notified
-            for (const auto& pair : connectTrace.blocksConnected) {
-                assert(pair.second);
-                const CBlock& block = *(pair.second);
-                for (unsigned int i = 0; i < block.vtx.size(); i++)
-                    GetMainSignals().SyncTransaction(*block.vtx[i], pair.first, i);
-            }
         }
         // When we reach this point, we switched to a new tip (stored in pindexNewTip).
 
@@ -2658,7 +2677,10 @@ bool PreciousBlock(CValidationState& state, const CChainParams& params, CBlockIn
 
 bool InvalidateBlock(CValidationState& state, const CChainParams& chainparams, CBlockIndex *pindex)
 {
-    AssertLockHeld(cs_main);
+    AssertLockNotHeld(cs_main);
+
+    // Not while ActivateBestChain works towards a block this may mark failed.
+    LOCK2(cs_activatebestchain, cs_main);
 
     // We first disconnect backwards and then mark the blocks as invalid.
     // This prevents a case where pruned nodes may fail to invalidateblock
@@ -3379,6 +3401,8 @@ static bool IsSuperMajority(int minVersion, const CBlockIndex* pstart, unsigned 
 
 bool ProcessNewBlock(const CChainParams& chainparams, const std::shared_ptr<const CBlock> pblock, bool fForceProcessing, bool *fNewBlock)
 {
+    AssertLockNotHeld(cs_main);
+
     {
         CBlockIndex *pindex = NULL;
         if (fNewBlock) *fNewBlock = false;
