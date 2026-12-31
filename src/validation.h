@@ -98,6 +98,11 @@ static const unsigned int BLOCK_STALLING_TIMEOUT = 2;
 /** Number of headers sent in one getheaders result. We rely on the assumption that if a peer sends
  *  less than this number, we reached its tip. Changing this value is a protocol upgrade. */
 static const unsigned int MAX_HEADERS_RESULTS = 2000;
+/** Outside initial block download, headers whose chain work is more than this many
+ *  tip-blocks of work below the active tip... */
+static const unsigned int LOW_WORK_HEADER_DEPTH = 144;
+/** ...and whose own proof of work is below 1/LOW_WORK_HEADER_PROOF_RATIO of the tip's are not stored. */
+static const unsigned int LOW_WORK_HEADER_PROOF_RATIO = 16;
 /** Maximum depth of blocks we're willing to serve as compact blocks to peers
  *  when requested. For older blocks, a regular BLOCK response will be sent. */
 static const int MAX_CMPCTBLOCK_DEPTH = 5;
@@ -277,6 +282,8 @@ void UnloadBlockIndex();
 void ThreadScriptCheck();
 /** Check whether we are doing an initial block download (synchronizing from disk or network) */
 bool IsInitialBlockDownload();
+/** Check whether a header building on prev is too far behind tip, in both chain work and difficulty, to be stored (see LOW_WORK_HEADER_DEPTH) */
+bool IsLowWorkHeader(const CBlockIndex& tip, const CBlockIndex& prev, const CBlockHeader& header);
 /** Format a string that describes several potential problems detected by the core.
  * strFor can have three values:
  * - "rpc": get critical warnings, which should put the client in safe mode if non-empty
