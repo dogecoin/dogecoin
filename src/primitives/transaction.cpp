@@ -85,9 +85,10 @@ CAmount CTransaction::GetValueOut() const
     CAmount nValueOut = 0;
     for (std::vector<CTxOut>::const_iterator it(vout.begin()); it != vout.end(); ++it)
     {
-        nValueOut += it->nValue;
-        if (!MoneyRange(it->nValue) || !MoneyRange(nValueOut))
+        // Check before adding, because the addition itself could overflow
+        if (!MoneyRange(it->nValue) || !MoneyRange(nValueOut + it->nValue))
             throw std::runtime_error(std::string(__func__) + ": value out of range");
+        nValueOut += it->nValue;
     }
     return nValueOut;
 }
