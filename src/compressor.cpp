@@ -9,6 +9,8 @@
 #include "pubkey.h"
 #include "script/standard.h"
 
+#include <iterator>
+
 bool CScriptCompressor::IsToKeyID(CKeyID &hash) const
 {
     if (script.size() == 25 && script[0] == OP_DUP && script[1] == OP_HASH160
@@ -117,7 +119,7 @@ bool CScriptCompressor::Decompress(unsigned int nSize, const std::vector<unsigne
         unsigned char vch[33] = {};
         vch[0] = nSize - 2;
         memcpy(&vch[1], &in[0], 32);
-        CPubKey pubkey(&vch[0], &vch[33]);
+        CPubKey pubkey(std::begin(vch), std::end(vch));
         if (!pubkey.Decompress())
             return false;
         assert(pubkey.size() == 65);

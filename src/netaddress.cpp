@@ -13,6 +13,8 @@
 #include "utilstrencodings.h"
 #include "tinyformat.h"
 
+#include <iterator>
+
 static const unsigned char pchIPv4[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff };
 static const unsigned char pchOnionCat[] = {0xFD,0x87,0xD8,0x7E,0xEB,0x43};
 
@@ -367,7 +369,7 @@ std::vector<unsigned char> CNetAddr::GetGroup() const
 
 uint64_t CNetAddr::GetHash() const
 {
-    uint256 hash = Hash(&ip[0], &ip[16]);
+    uint256 hash = Hash(std::begin(ip), std::end(ip));
     uint64_t nRet;
     memcpy(&nRet, &hash, sizeof(nRet));
     return nRet;
