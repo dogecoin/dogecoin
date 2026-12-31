@@ -128,6 +128,7 @@ testScripts = [
     'abandonconflict.py',
     # 'bip68-112-113-p2p.py',
     'rawtransactions.py',
+    'reconsiderblock-sibling.py',
     'reindex.py',
     'p2p-addr.py',
     'p2p-tx-download.py',
