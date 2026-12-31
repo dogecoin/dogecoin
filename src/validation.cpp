@@ -2660,6 +2660,12 @@ bool InvalidateBlock(CValidationState& state, const CChainParams& chainparams, C
 {
     AssertLockHeld(cs_main);
 
+    // A pruned node may no longer have what a disconnect reads: refuse before the chain is touched.
+    for (CBlockIndex* pindexWalk = chainActive.Tip(); chainActive.Contains(pindex) && pindexWalk != pindex->pprev; pindexWalk = pindexWalk->pprev) {
+        if (pindexWalk->pprev && (~pindexWalk->nStatus & (BLOCK_HAVE_DATA | BLOCK_HAVE_UNDO)))
+            return state.Error("Block data is pruned at or above the block");
+    }
+
     // We first disconnect backwards and then mark the blocks as invalid.
     // This prevents a case where pruned nodes may fail to invalidateblock
     // and be left unable to start as they have no tip candidates (as there

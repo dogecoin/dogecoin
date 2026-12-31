@@ -159,6 +159,7 @@ testScripts = [
     'importprunedfunds.py',
     'createauxblock.py',
     'signmessages.py',
+    'invalidateblock-pruned.py',
     # 'nulldummy.py',
     'import-rescan.py',
     'dustlimits.py',
