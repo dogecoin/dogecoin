@@ -151,6 +151,9 @@ private:
             size_type capacity;
             char* indirect;
         };
+        // Zero the storage. Without this, swap() and the move operations copy
+        // indeterminate bytes in from default-constructed temporaries.
+        direct_or_indirect() : direct() {}
     } _union;
 
     T* direct_ptr(difference_type pos) { return reinterpret_cast<T*>(_union.direct) + pos; }

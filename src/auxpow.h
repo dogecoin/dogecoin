@@ -140,12 +140,12 @@ public:
 
   /* Prevent accidental conversion.  */
   inline explicit CAuxPow(CTransactionRef txIn)
-    : CMerkleTx(txIn)
+    : CMerkleTx(txIn), nChainIndex(0)
   {
   }
 
   inline CAuxPow()
-    : CMerkleTx()
+    : CMerkleTx(), nChainIndex(0)
   {
   }
 
