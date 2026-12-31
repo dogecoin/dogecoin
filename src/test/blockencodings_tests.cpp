@@ -337,4 +337,27 @@ BOOST_AUTO_TEST_CASE(TransactionsRequestSerializationTest) {
     BOOST_CHECK_EQUAL(req1.indexes[3], req2.indexes[3]);
 }
 
+BOOST_AUTO_TEST_CASE(TransactionsRequestIndexOverflowTest) {
+    // Differentially encoded indexes: 65535, then a delta of 0. The second
+    // index would be 65536, which does not fit in 16 bits.
+    CDataStream bad(SER_NETWORK, PROTOCOL_VERSION);
+    bad << InsecureRand256();
+    WriteCompactSize(bad, 2);
+    WriteCompactSize(bad, 65535);
+    WriteCompactSize(bad, 0);
+    BlockTransactionsRequest req;
+    BOOST_CHECK_THROW(bad >> req, std::ios_base::failure);
+
+    // The largest valid request still round-trips.
+    BlockTransactionsRequest edge;
+    edge.blockhash = InsecureRand256();
+    edge.indexes.push_back(65534);
+    edge.indexes.push_back(65535);
+    CDataStream good(SER_NETWORK, PROTOCOL_VERSION);
+    good << edge;
+    BlockTransactionsRequest edge2;
+    good >> edge2;
+    BOOST_CHECK(edge.indexes == edge2.indexes);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
