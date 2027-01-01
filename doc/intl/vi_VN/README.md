@@ -7,11 +7,11 @@ Dogecoin Core [DOGE, Ð]
 Dogecoin là một loại tiền điện tử hướng tới cộng đồng được lấy cảm hứng từ meme Shiba Inu. Phần mềm Dogecoin Core cho phép bất kỳ ai vận hành node trong Dogecoin blockchain networks và sử dụng phương pháp băm Scrypt cho Proof of Work. Nó được điều chỉnh từ Bitcoin Core và các loại tiền điện tử khác.
 
 Để biết thông tin về các khoản phí mặc định được sử dụng trên Dogecoin network, vui lòng
-tham khảo [khuyến nghị phí](doc/fee-recommendation.md).
+tham khảo [khuyến nghị phí](../../fee-recommendation.md).
 
 ## Cách sử dụng 💻
 
-Để bắt đầu cuộc hành trình của bạn với Dogecoin Core, xem [hướng dẫn cài đặt](INSTALL.md) và hướng dẫn [bắt đầu](doc/getting-started.md).
+Để bắt đầu cuộc hành trình của bạn với Dogecoin Core, xem [hướng dẫn cài đặt](../../../INSTALL.md) và hướng dẫn [bắt đầu](../../getting-started.md).
 
 API JSON-RPC được cung cấp bởi Dogecoin Core là self-documenting và có thể đọc lướt qua với `dogecoin-cli help`, trong khi thông tin chi tiết cho từng lệnh có thể được xem với `dogecoin-cli help <command>`.
 
@@ -61,7 +61,7 @@ Có 3 loại nhánh trong kho này:
 Nếu bạn tìm thấy lỗi hoặc gặp sự cố với phần mềm này, vui lòng báo cáo nó
 bằng cách sử dụng [hệ thống sự cố](https://github.com/dogecoin/dogecoin/issues/new?assignees=&labels=bug&template=bug_report.md&title=%5Bbug%5D+).
 
-Vui lòng xem [hướng dẫn đóng góp](CONTRIBUTING.md) để biết cách
+Vui lòng xem [hướng dẫn đóng góp](../../../CONTRIBUTING.md) để biết cách
 bạn có thể tham gia vào quá trình phát triển Dogecoin Core. Thường có những
 [chủ đề tìm kiếm sự trợ giúp](https://github.com/dogecoin/dogecoin/labels/help%20wanted)
 trong đó những đóng góp của bạn sẽ có tác động cao và nhận được sự đánh giá rất cao. wow.
@@ -69,10 +69,10 @@ trong đó những đóng góp của bạn sẽ có tác động cao và nhận 
 ## Những Câu Hỏi Thường Gặp ❓
 
 Bạn có câu hỏi liên quan đến Dogecoin? Câu trả lời có lẽ đã có trong phần
-[FAQ](doc/FAQ.md) hoặc
+[FAQ](../../FAQ.md) hoặc
 [Q&A section](https://github.com/dogecoin/dogecoin/discussions/categories/q-a)
 của hội đồng thảo luận!
 
 ## Giấy phép ⚖️
 Dogecoin Core được phát hành theo các điều khoản của giấy phép MIT. Xem
-[COPYING](COPYING) để biết thêm thông tin.
+[COPYING](../../../COPYING) để biết thêm thông tin.

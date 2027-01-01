@@ -8,11 +8,11 @@ Dogecoin Core [DOGE, Ð]
 
 Dogecoin est une crypto-monnaie communautaire qui s'inspire d'un mème de Shiba Inu. Le logiciel Dogecoin Core permet à quiconque d'exploiter un nœud dans les réseaux de la blockchain Dogecoin et utilise la méthode de hachage Scrypt pour la preuve de travail. Il est adapté de Bitcoin Core et d'autres crypto-monnaies.
 
-Pour plus d'informations sur les frais par défaut utilisés sur le réseau Dogecoin, veuillez consulter la [recommandation sur les frais](doc/fee-recommendation.md).
+Pour plus d'informations sur les frais par défaut utilisés sur le réseau Dogecoin, veuillez consulter la [recommandation sur les frais](../../fee-recommendation.md).
 
 ## Utilisation 💻
 
-Pour commencer votre voyage avec Dogecoin Core, consultez le [guide d'installation](INSTALL.md) et le [tutoriel de démarrage](doc/getting-started.md).
+Pour commencer votre voyage avec Dogecoin Core, consultez le [guide d'installation](../../../INSTALL.md) et le [tutoriel de démarrage](../../getting-started.md).
 
 L'API JSON-RPC fournie par Dogecoin Core est auto-documentée et peut être parcourue avec `dogecoin-cli help`, tandis que des informations détaillées pour chaque commande peuvent être visualisées avec `dogecoin-cli help <command>`.
 
@@ -57,7 +57,7 @@ Il y a 4 types de branches dans ce répertoire :
 
 Si vous trouvez un bug ou rencontrez des problèmes avec ce logiciel, veuillez le signaler en utilisant le [système de gestion des problèmes](https://github.com/dogecoin/dogecoin/issues/new?assignees=&labels=bug&template=bug_report.md&title=%5Bbug%5D+).
 
-Veuillez consulter [le guide de contribution](CONTRIBUTING.md) pour voir comment vous pouvez
+Veuillez consulter [le guide de contribution](../../../CONTRIBUTING.md) pour voir comment vous pouvez
 participer au développement de Dogecoin Core. Il y a souvent
 [des sujets demandant de l'aide](https://github.com/dogecoin/dogecoin/labels/help%20wanted)
 où vos contributions auront un impact considérable et seront très appréciées. wow.
@@ -65,10 +65,10 @@ où vos contributions auront un impact considérable et seront très appréciée
 ## Questions très fréquemment posées ❓
 
 Vous avez une question concernant le Dogecoin ? Une réponse se trouve peut-être déjà dans la
-[FAQ](doc/FAQ.md) ou dans la
+[FAQ](../../FAQ.md) ou dans la
 [section Q&R](https://github.com/dogecoin/dogecoin/discussions/categories/q-a)
 du forum de discussion !
 
 ## License - Much license ⚖️
 Dogecoin Core est publié sous les termes de la licence MIT. Voir
-[COPYING](COPYING) pour plus d'informations.
+[COPYING](../../../COPYING) pour plus d'informations.
