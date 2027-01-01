@@ -1263,16 +1263,21 @@ void CConnman::ThreadSocketHandler()
                 if (pnode->hSocket == INVALID_SOCKET)
                     continue;
 
-                FD_SET(pnode->hSocket, &fdsetError);
-                hSocketMax = std::max(hSocketMax, pnode->hSocket);
-                have_fds = true;
-
                 if (select_send) {
                     FD_SET(pnode->hSocket, &fdsetSend);
+                    hSocketMax = std::max(hSocketMax, pnode->hSocket);
+                    have_fds = true;
                     continue;
                 }
                 if (select_recv) {
                     FD_SET(pnode->hSocket, &fdsetRecv);
+                    // Watch for an exceptional condition only on a socket
+                    // that is being read from. TCP urgent data is one, and
+                    // whatever this set reports is read below: a peer that
+                    // is left out of the read set must stay unread.
+                    FD_SET(pnode->hSocket, &fdsetError);
+                    hSocketMax = std::max(hSocketMax, pnode->hSocket);
+                    have_fds = true;
                 }
             }
         }
