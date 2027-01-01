@@ -10,7 +10,6 @@
 #include "arith_uint256.h"
 #include "blockencodings.h"
 #include "chainparams.h"
-#include "consensus/merkle.h"
 #include "consensus/validation.h"
 #include "hash.h"
 #include "init.h"
@@ -2559,20 +2558,24 @@ bool static ProcessMessage(CNode* pfrom, const std::string& strCommand, CDataStr
         bool forceProcessing = pfrom->fWhitelisted && !IsInitialBlockDownload();
         const uint256 hash(pblock->GetHash());
         {
-            // A copy whose transactions do not give its header's merkle root is the doing of
-            // the peer that sent it. Left to BlockChecked, it was put on whichever peer
+            // A copy that fails the checks that need no context is the doing of the peer that
+            // sent it: other transactions can be sent under a header, and the auxpow is not
+            // under the hash at all. Left to BlockChecked, it was put on whichever peer
             // mapBlockSource had for the hash, which is the first that sent the block.
-            bool fMutated = false;
-            const uint256 hashMerkleRoot2 = BlockMerkleRoot(*pblock, &fMutated);
-            if (pblock->hashMerkleRoot != hashMerkleRoot2 || fMutated) {
+            CValidationState state;
+            if (!CheckBlock(*pblock, state)) {
                 LOCK(cs_main);
                 LogPrint("net", "received a damaged copy of block %s peer=%d\n", hash.ToString(), pfrom->id);
                 std::map<uint256, std::pair<NodeId, std::list<QueuedBlock>::iterator> >::iterator it = mapBlocksInFlight.find(hash);
                 if (it != mapBlocksInFlight.end() && it->second.first == pfrom->GetId())
                     MarkBlockAsReceived(hash);
-                CBlockReject reject = {(unsigned char)REJECT_INVALID, pblock->hashMerkleRoot != hashMerkleRoot2 ? "bad-txnmrklroot" : "bad-txns-duplicate", hash};
-                State(pfrom->GetId())->rejects.push_back(reject);
-                Misbehaving(pfrom->GetId(), 100);
+                int nDoS = 0;
+                if (state.IsInvalid(nDoS)) {
+                    CBlockReject reject = {(unsigned char)state.GetRejectCode(), state.GetRejectReason().substr(0, MAX_REJECT_MESSAGE_LENGTH), hash};
+                    State(pfrom->GetId())->rejects.push_back(reject);
+                    if (nDoS > 0)
+                        Misbehaving(pfrom->GetId(), nDoS);
+                }
                 return true;
             }
         }
