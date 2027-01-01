@@ -2347,9 +2347,9 @@ UniValue lockunspent(const JSONRPCRequest& request)
     if (!EnsureWalletIsAvailable(request.fHelp))
         return NullUniValue;
 
-    if (request.fHelp || request.params.size() < 1 || request.params.size() > 2)
+    if (request.fHelp || request.params.size() < 1 || request.params.size() > 3)
         throw runtime_error(
-            "lockunspent unlock ([{\"txid\":\"txid\",\"vout\":n},...])\n"
+            "lockunspent unlock ( [{\"txid\":\"txid\",\"vout\":n},...] options )\n"
             "\nUpdates list of temporarily unspendable outputs.\n"
             "Temporarily lock (unlock=false) or unlock (unlock=true) specified transaction outputs.\n"
             "If no transaction outputs are specified when unlocking then all current locked transaction outputs are unlocked.\n"
@@ -2367,6 +2367,11 @@ UniValue lockunspent(const JSONRPCRequest& request)
             "       }\n"
             "       ,...\n"
             "     ]\n"
+            "3. options           (json object, optional)\n"
+            "     {\n"
+            "       \"validate\": true|false  (boolean, optional, default=false) Fail without changing anything unless every output is in a\n"
+            "                                transaction of this wallet, unspent, and not locked yet (or locked, when unlocking)\n"
+            "     }\n"
 
             "\nResult:\n"
             "true|false    (boolean) Whether the command was successful or not\n"
@@ -2389,7 +2394,7 @@ UniValue lockunspent(const JSONRPCRequest& request)
     if (request.params.size() == 1)
         RPCTypeCheck(request.params, boost::assign::list_of(UniValue::VBOOL));
     else
-        RPCTypeCheck(request.params, boost::assign::list_of(UniValue::VBOOL)(UniValue::VARR));
+        RPCTypeCheck(request.params, boost::assign::list_of(UniValue::VBOOL)(UniValue::VARR)(UniValue::VOBJ));
 
     bool fUnlock = request.params[0].get_bool();
 
@@ -2399,6 +2404,15 @@ UniValue lockunspent(const JSONRPCRequest& request)
         return true;
     }
 
+    bool fValidate = false;
+    if (request.params.size() > 2) {
+        const UniValue& options = request.params[2];
+        RPCTypeCheckObj(options, {{"validate", UniValueType(UniValue::VBOOL)}}, true, true);
+        if (options.exists("validate"))
+            fValidate = options["validate"].get_bool();
+    }
+
+    std::vector<COutPoint> outpoints;
     UniValue outputs = request.params[1].get_array();
     for (unsigned int idx = 0; idx < outputs.size(); idx++) {
         const UniValue& output = outputs[idx];
@@ -2422,6 +2436,26 @@ UniValue lockunspent(const JSONRPCRequest& request)
 
         COutPoint outpt(uint256S(txid), nOutput);
 
+        if (fValidate) {
+            const auto it = pwalletMain->mapWallet.find(outpt.hash);
+            if (it == pwalletMain->mapWallet.end())
+                throw JSONRPCError(RPC_INVALID_PARAMETER, "Invalid parameter, unknown transaction");
+            if (outpt.n >= it->second.tx->vout.size())
+                throw JSONRPCError(RPC_INVALID_PARAMETER, "Invalid parameter, vout index out of bounds");
+            if (pwalletMain->IsSpent(outpt.hash, outpt.n))
+                throw JSONRPCError(RPC_INVALID_PARAMETER, "Invalid parameter, expected unspent output");
+
+            const bool fLocked = pwalletMain->IsLockedCoin(outpt.hash, outpt.n);
+            if (fUnlock && !fLocked)
+                throw JSONRPCError(RPC_INVALID_PARAMETER, "Invalid parameter, expected locked output");
+            if (!fUnlock && fLocked)
+                throw JSONRPCError(RPC_INVALID_PARAMETER, "Invalid parameter, output already locked");
+        }
+
+        outpoints.push_back(outpt);
+    }
+
+    for (COutPoint& outpt : outpoints) {
         if (fUnlock)
             pwalletMain->UnlockCoin(outpt);
         else
@@ -3259,7 +3293,7 @@ static const CRPCCommand commands[] =
     { "wallet",             "listtransactions",         &listtransactions,         false,  {"account","count","skip","include_watchonly"} },
     { "wallet",             "liststucktransactions",    &liststucktransactions,    false,  {"verbose","include_watchonly"} },
     { "wallet",             "listunspent",              &listunspent,              false,  {"minconf","maxconf","addresses","include_unsafe","query_options"} },
-    { "wallet",             "lockunspent",              &lockunspent,              true,   {"unlock","transactions"} },
+    { "wallet",             "lockunspent",              &lockunspent,              true,   {"unlock","transactions","options"} },
     { "wallet",             "move",                     &movecmd,                  false,  {"fromaccount","toaccount","amount","minconf","comment"} },
     { "wallet",             "rescan",                   &rescan,                   false,  {"height"} },
     { "wallet",             "sendfrom",                 &sendfrom,                 false,  {"fromaccount","toaddress","amount","minconf","comment","comment_to"} },

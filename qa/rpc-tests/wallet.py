@@ -78,6 +78,35 @@ class WalletTest (BitcoinTestFramework):
         self.nodes[2].lockunspent(True, [unspent_0])
         assert_equal(len(self.nodes[2].listlockunspent()), 0)
 
+        # With validate, only unspent outputs of the wallet can be locked, and a failed call changes nothing
+        validate = {"validate": True}
+        other = self.nodes[1].listunspent()[0]
+        spent = self.nodes[0].getrawtransaction(unspent_0["txid"], 1)["vin"][0]
+        unknown_tx = {"txid": "01" * 32, "vout": 0}
+        for node, output, error in [
+                (self.nodes[2], unknown_tx, "unknown transaction"),
+                (self.nodes[2], {"txid": other["txid"], "vout": other["vout"]}, "unknown transaction"),
+                (self.nodes[2], {"txid": unspent_0["txid"], "vout": 1000}, "vout index out of bounds"),
+                (self.nodes[0], {"txid": spent["txid"], "vout": spent["vout"]}, "expected unspent output")]:
+            valid = node.listunspent(0)[0]
+            valid = {"txid": valid["txid"], "vout": valid["vout"]}
+            assert_raises_jsonrpc(-8, error, node.lockunspent, False, [valid, output], validate)
+            assert_equal(node.listlockunspent(), [])
+        assert_raises_jsonrpc(-8, "expected locked output", self.nodes[2].lockunspent, True, [unspent_0], validate)
+        self.nodes[2].lockunspent(unlock=False, transactions=[unspent_0], options=validate)
+        assert_equal(self.nodes[2].listlockunspent(), [unspent_0])
+        assert_raises_jsonrpc(-8, "output already locked", self.nodes[2].lockunspent, False, [unspent_0], validate)
+        self.nodes[2].lockunspent(True, [unspent_0], validate)
+        assert_equal(self.nodes[2].listlockunspent(), [])
+        assert_raises_jsonrpc(-3, "Expected type object, got bool", self.nodes[2].lockunspent, False, [unspent_0], True)
+        assert_raises_jsonrpc(-3, "Unexpected key", self.nodes[2].lockunspent, False, [unspent_0], {"validated": True})
+
+        # By default any output can be locked
+        self.nodes[2].lockunspent(False, [unknown_tx])
+        assert_equal(self.nodes[2].listlockunspent(), [unknown_tx])
+        self.nodes[2].lockunspent(True)
+        assert_equal(self.nodes[2].listlockunspent(), [])
+
         # Have node1 generate 60 blocks (so node0 can recover the fee)
         self.nodes[1].generate(60)
         self.sync_all()
