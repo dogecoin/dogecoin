@@ -291,8 +291,11 @@ bool OptionsModel::setData(const QModelIndex & index, const QVariant & value, in
             settings.setValue("fMinimizeToTray", fMinimizeToTray);
             break;
         case MapPortUPnP: // core option - can be changed on-the-fly
-            settings.setValue("fUseUPnP", value.toBool());
-            MapPort(value.toBool());
+            // MapPort() waits for a running UPnP thread, so leave it alone unless the setting changed
+            if (settings.value("fUseUPnP").toBool() != value.toBool()) {
+                settings.setValue("fUseUPnP", value.toBool());
+                MapPort(value.toBool());
+            }
             break;
         case MinimizeOnClose:
             fMinimizeOnClose = value.toBool();
