@@ -2558,6 +2558,28 @@ bool static ProcessMessage(CNode* pfrom, const std::string& strCommand, CDataStr
         bool forceProcessing = pfrom->fWhitelisted && !IsInitialBlockDownload();
         const uint256 hash(pblock->GetHash());
         {
+            // A copy that fails the checks that need no context is the doing of the peer that
+            // sent it: other transactions can be sent under a header, and the auxpow is not
+            // under the hash at all. Left to BlockChecked, it was put on whichever peer
+            // mapBlockSource had for the hash, which is the first that sent the block.
+            CValidationState state;
+            if (!CheckBlock(*pblock, state)) {
+                LOCK(cs_main);
+                LogPrint("net", "received a damaged copy of block %s peer=%d\n", hash.ToString(), pfrom->id);
+                std::map<uint256, std::pair<NodeId, std::list<QueuedBlock>::iterator> >::iterator it = mapBlocksInFlight.find(hash);
+                if (it != mapBlocksInFlight.end() && it->second.first == pfrom->GetId())
+                    MarkBlockAsReceived(hash);
+                int nDoS = 0;
+                if (state.IsInvalid(nDoS)) {
+                    CBlockReject reject = {(unsigned char)state.GetRejectCode(), state.GetRejectReason().substr(0, MAX_REJECT_MESSAGE_LENGTH), hash};
+                    State(pfrom->GetId())->rejects.push_back(reject);
+                    if (nDoS > 0)
+                        Misbehaving(pfrom->GetId(), nDoS);
+                }
+                return true;
+            }
+        }
+        {
             LOCK(cs_main);
             // Also always process if we requested the block explicitly, as we may
             // need it even though it is not a candidate for a new best tip.
