@@ -1499,51 +1499,51 @@
     </message>
     <message>
         <source>1</source>
-        <translation type="unfinished"></translation>
+        <translation>1</translation>
     </message>
     <message>
         <source>2</source>
-        <translation type="unfinished"></translation>
+        <translation>2</translation>
     </message>
     <message>
         <source>3</source>
-        <translation type="unfinished"></translation>
+        <translation>3</translation>
     </message>
     <message>
         <source>4</source>
-        <translation type="unfinished"></translation>
+        <translation>4</translation>
     </message>
     <message>
         <source>5</source>
-        <translation type="unfinished"></translation>
+        <translation>5</translation>
     </message>
     <message>
         <source>6</source>
-        <translation type="unfinished"></translation>
+        <translation>6</translation>
     </message>
     <message>
         <source>7</source>
-        <translation type="unfinished"></translation>
+        <translation>7</translation>
     </message>
     <message>
         <source>8</source>
-        <translation type="unfinished"></translation>
+        <translation>8</translation>
     </message>
     <message>
         <source>9</source>
-        <translation type="unfinished"></translation>
+        <translation>9</translation>
     </message>
     <message>
         <source>10</source>
-        <translation type="unfinished"></translation>
+        <translation>10</translation>
     </message>
     <message>
         <source>11</source>
-        <translation type="unfinished"></translation>
+        <translation>11</translation>
     </message>
     <message>
         <source>12</source>
-        <translation type="unfinished"></translation>
+        <translation>12</translation>
     </message>
     <message>
         <source>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;
@@ -1599,7 +1599,7 @@ p, li { white-space: pre-wrap; }
     </message>
     <message>
         <source>&lt;b&gt;%1&lt;/b&gt; to Paper Wallet &lt;span style=&apos;font-family: monospace;&apos;&gt;%2&lt;/span&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;b&gt;%1&lt;/b&gt; do portfela papierowego &lt;span style=&apos;font-family: monospace;&apos;&gt;%2&lt;/span&gt;</translation>
     </message>
     <message>
         <source>Send Coins</source>
@@ -2684,7 +2684,7 @@ Use this functionality with extreme caution.</source>
     </message>
     <message>
         <source>If the custom fee is set to 1000 satoshis and the transaction is only 250 bytes, then &quot;per kilobyte&quot; only pays 250 satoshis in fee, while &quot;total at least&quot; pays 1000 satoshis. For transactions bigger than a kilobyte both pay by kilobyte.</source>
-        <translation type="unfinished"></translation>
+        <translation>Jeżeli własna opłata zostanie ustawiona na 1000 koinu, a transakcja będzie miała tylko 250 bajtów, to &quot;za kilobajt&quot; płaci tylko 250 koinu, podczas gdy &quot;razem przynajmniej&quot; płaci 1000 koinu. Przy transakcjach większych niż kilobajt w obu przypadkach płaci się za każdy kilobajt.</translation>
     </message>
     <message>
         <source>Priority:</source>
@@ -3089,15 +3089,15 @@ Zwróć uwagę, że poprawnie zweryfikowana wiadomość potwierdza to, że nadaw
     </message>
     <message numerus="yes">
         <source>Open for %n more block(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Otwarte przez jeszcze %n blok</numerusform>
+            <numerusform>Otwarte przez jeszcze %n bloki</numerusform>
+            <numerusform>Otwarte przez jeszcze %n bloków</numerusform>
         </translation>
     </message>
     <message>
         <source>Open until %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Otwarte do %1</translation>
     </message>
     <message>
         <source>conflicted with a transaction with %1 confirmations</source>
@@ -3267,19 +3267,19 @@ Zwróć uwagę, że poprawnie zweryfikowana wiadomość potwierdza to, że nadaw
     </message>
     <message>
         <source>Type</source>
-        <translation type="unfinished"></translation>
+        <translation>Typ</translation>
     </message>
     <message numerus="yes">
         <source>Open for %n more block(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Otwarte przez jeszcze %n blok</numerusform>
+            <numerusform>Otwarte przez jeszcze %n bloki</numerusform>
+            <numerusform>Otwarte przez jeszcze %n bloków</numerusform>
         </translation>
     </message>
     <message>
         <source>Open until %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Otwarte do %1</translation>
     </message>
     <message>
         <source>Confirming (%1 of %2 recommended confirmations)</source>
@@ -4289,263 +4289,263 @@ Zwróć uwagę, że poprawnie zweryfikowana wiadomość potwierdza to, że nadaw
     </message>
     <message>
         <source>Bitcoin Core and Dogecoin Core</source>
-        <translation type="unfinished"></translation>
+        <translation>Bitcoin Core i Dogecoin Core</translation>
     </message>
     <message>
         <source>-discardthreshold is set very high! This is the output amount that the wallet will discard (to fee) if it is smaller than this setting.</source>
-        <translation type="unfinished"></translation>
+        <translation>-discardthreshold ma ustawioną bardzo dużą wartość! Jest to kwota wyjścia, poniżej której portfel odrzuci to wyjście (przeznaczając je na opłatę).</translation>
     </message>
     <message>
         <source>Accept connections from outside (default: 1 if no -proxy or -connect/-noconnect)</source>
-        <translation type="unfinished"></translation>
+        <translation>Akceptuj połączenia z zewnątrz (domyślnie: 1, jeśli nie użyto -proxy ani -connect/-noconnect)</translation>
     </message>
     <message>
         <source>Amount under which a transaction output is considered dust, in %s (default: %s)</source>
-        <translation type="unfinished"></translation>
+        <translation>Kwota, poniżej której wyjście transakcji jest uznawane za pył, w %s (domyślnie: %s)</translation>
     </message>
     <message>
         <source>Amount under which a transaction output is considered non-standard and will not be accepted or relayed, in %s (default: %s)</source>
-        <translation type="unfinished"></translation>
+        <translation>Kwota, poniżej której wyjście transakcji jest uznawane za niestandardowe i nie będzie akceptowane ani przekazywane, w %s (domyślnie: %s)</translation>
     </message>
     <message>
         <source>Connect only to the specified node(s); -noconnect or -connect=0 alone to disable automatic connections</source>
-        <translation type="unfinished"></translation>
+        <translation>Łącz się tylko z podanymi węzłami; samo -noconnect lub -connect=0 wyłącza automatyczne połączenia</translation>
     </message>
     <message>
         <source>Distributed under the MIT software license, see the accompanying file %s or %s</source>
-        <translation type="unfinished"></translation>
+        <translation>Rozpowszechniane na licencji oprogramowania MIT, zobacz dołączony plik %s lub %s</translation>
     </message>
     <message>
         <source>Equivalent bytes per sigop in transactions for relay and mining (default: %u)</source>
-        <translation type="unfinished"></translation>
+        <translation>Równoważna liczba bajtów na operację sigop w transakcjach przy przekazywaniu i wydobywaniu (domyślnie: %u)</translation>
     </message>
     <message>
         <source>Error loading %s: You can&apos;t enable HD on a already existing non-HD wallet</source>
-        <translation type="unfinished"></translation>
+        <translation>Błąd wczytywania %s: Nie można włączyć HD w już istniejącym portfelu bez HD</translation>
     </message>
     <message>
         <source>Execute command when the best block changes (%s in cmd is replaced by block hash, %i is replaced by block number)</source>
-        <translation type="unfinished"></translation>
+        <translation>Wykonaj polecenie, gdy zmieni się najlepszy blok (%s w poleceniu jest zastępowane skrótem bloku, a %i numerem bloku)</translation>
     </message>
     <message>
         <source>Execute command when we see a really long fork (%s in cmd is replaced by message)</source>
-        <translation type="unfinished"></translation>
+        <translation>Wykonaj polecenie po wykryciu bardzo długiego rozwidlenia łańcucha (%s w poleceniu jest zastępowane komunikatem)</translation>
     </message>
     <message>
         <source>Extra transactions to keep in memory for compact block reconstructions (default: %u)</source>
-        <translation type="unfinished"></translation>
+        <translation>Liczba dodatkowych transakcji przechowywanych w pamięci na potrzeby odtwarzania bloków kompaktowych (domyślnie: %u)</translation>
     </message>
     <message>
         <source>Force relay of transactions from whitelisted peers even if they violate local relay policy (default: %d)</source>
-        <translation type="unfinished"></translation>
+        <translation>Wymuś przekazywanie transakcji od węzłów z białej listy, nawet jeśli naruszają one lokalne zasady przekazywania (domyślnie: %d)</translation>
     </message>
     <message>
         <source>If this block is in the chain assume that it and its ancestors are valid and potentially skip their script verification (0 to verify all, default: %s, testnet: %s)</source>
-        <translation type="unfinished"></translation>
+        <translation>Jeśli ten blok znajduje się w łańcuchu, załóż, że on i jego przodkowie są prawidłowi, i w miarę możliwości pomiń weryfikację ich skryptów (0 = weryfikuj wszystko, domyślnie: %s, testnet: %s)</translation>
     </message>
     <message>
         <source>Invalid amount for -discardthreshold=&lt;amount&gt;: &apos;%s&apos; (must be at least the dust limit of %s to prevent stuck transactions)</source>
-        <translation type="unfinished"></translation>
+        <translation>Nieprawidłowa kwota dla -discardthreshold=&lt;amount&gt;: &apos;%s&apos; (musi wynosić co najmniej tyle, co limit pyłu %s, aby transakcje nie utknęły)</translation>
     </message>
     <message>
         <source>Maximum allowed median peer time offset adjustment. Local perspective of time may be influenced by peers forward or backward by this amount. (default: %u seconds)</source>
-        <translation type="unfinished"></translation>
+        <translation>Maksymalna dozwolona korekta mediany różnicy czasu względem innych węzłów. Inne węzły mogą przesunąć lokalne postrzeganie czasu do przodu lub do tyłu o tę wartość. (domyślnie: %u sekund)</translation>
     </message>
     <message>
         <source>Maximum total fees (in %s) to use in a single wallet transaction or raw transaction; setting this too low may abort large transactions (default: %s)</source>
-        <translation type="unfinished"></translation>
+        <translation>Maksymalna suma opłat (w %s) w pojedynczej transakcji portfela lub surowej transakcji; zbyt niska wartość może spowodować przerwanie dużych transakcji (domyślnie: %s)</translation>
     </message>
     <message>
         <source>Please contribute if you find %s useful. Visit %s for further information about the software.</source>
-        <translation type="unfinished"></translation>
+        <translation>Jeśli uważasz %s za przydatne, rozważ wsparcie projektu. Odwiedź %s, aby dowiedzieć się więcej o tym oprogramowaniu.</translation>
     </message>
     <message>
         <source>Query for peer addresses via DNS lookup, if low on addresses (default: 1 unless -connect/-noconnect)</source>
-        <translation type="unfinished"></translation>
+        <translation>Wyszukuj adresy węzłów przez DNS, gdy jest ich mało (domyślnie: 1, chyba że użyto -connect/-noconnect)</translation>
     </message>
     <message>
         <source>Randomize credentials for every proxy connection. This enables Tor stream isolation (default: %u)</source>
-        <translation type="unfinished"></translation>
+        <translation>Losuj dane uwierzytelniające dla każdego połączenia z proxy. Włącza to izolację strumieni w sieci Tor (domyślnie: %u)</translation>
     </message>
     <message>
         <source>Reduce storage requirements by enabling pruning (deleting) of old blocks. This allows the pruneblockchain RPC to be called to delete specific blocks, and enables automatic pruning of old blocks if a target size in MiB is provided. This mode is incompatible with -txindex and -rescan. Warning: Reverting this setting requires re-downloading the entire blockchain. (default: 0 = disable pruning blocks, 1 = allow manual pruning via RPC, &gt;%u = automatically prune block files to stay under the specified target size in MiB)</source>
-        <translation type="unfinished"></translation>
+        <translation>Zmniejsz zapotrzebowanie na miejsce, włączając przycinanie (usuwanie) starych bloków. Umożliwia to usuwanie wybranych bloków wywołaniem RPC pruneblockchain oraz włącza automatyczne przycinanie starych bloków, jeśli podano docelowy rozmiar w MiB. Ten tryb jest niezgodny z -txindex i -rescan. Ostrzeżenie: Cofnięcie tego ustawienia wymaga ponownego pobrania całego łańcucha bloków. (domyślnie: 0 = wyłącz przycinanie bloków, 1 = zezwól na ręczne przycinanie przez RPC, &gt;%u = automatycznie przycinaj pliki bloków, aby nie przekroczyć podanego rozmiaru docelowego w MiB)</translation>
     </message>
     <message>
         <source>Set lowest fee rate (in %s/kB) for transactions to be included in block creation. (default: %s)</source>
-        <translation type="unfinished"></translation>
+        <translation>Ustaw najniższą stawkę opłaty (w %s/kB), przy której transakcje będą dołączane do tworzonych bloków. (domyślnie: %s)</translation>
     </message>
     <message>
         <source>Sets the serialization of raw transaction or block hex returned in non-verbose mode, non-segwit(0) or segwit(1) (default: %d)</source>
-        <translation type="unfinished"></translation>
+        <translation>Ustawia sposób serializacji surowych transakcji lub bloków zwracanych jako hex w trybie skróconym: bez segwit (0) lub z segwit (1) (domyślnie: %d)</translation>
     </message>
     <message>
         <source>Specify directory where to write backups and data dumps (default datadir/backups)</source>
-        <translation type="unfinished"></translation>
+        <translation>Wskaż katalog, w którym mają być zapisywane kopie zapasowe i zrzuty danych (domyślnie: katalog danych/backups)</translation>
     </message>
     <message>
         <source>The block database contains a block which appears to be from the future. This may be due to your computer&apos;s date and time being set incorrectly. Only rebuild the block database if you are sure that your computer&apos;s date and time are correct</source>
-        <translation type="unfinished"></translation>
+        <translation>Baza danych bloków zawiera blok, który wydaje się pochodzić z przyszłości. Przyczyną może być nieprawidłowo ustawiona data i godzina na Twoim komputerze. Przebuduj bazę danych bloków tylko wtedy, gdy masz pewność, że data i godzina na komputerze są prawidłowe</translation>
     </message>
     <message>
         <source>The minimum transaction output size (in %s) used to validate wallet transactions and discard change (to fee) (default: %s)</source>
-        <translation type="unfinished"></translation>
+        <translation>Minimalna wielkość wyjścia transakcji (w %s) używana do sprawdzania transakcji portfela i odrzucania reszty (na rzecz opłaty) (domyślnie: %s)</translation>
     </message>
     <message>
         <source>This is a pre-release test build - use at your own risk - do not use for mining or merchant applications</source>
-        <translation type="unfinished"></translation>
+        <translation>To jest wersja testowa przed oficjalnym wydaniem - używasz jej na własne ryzyko - nie używaj jej do wydobywania ani w zastosowaniach handlowych</translation>
     </message>
     <message>
         <source>This is the transaction fee you may pay when fee estimates are not available.</source>
-        <translation type="unfinished"></translation>
+        <translation>To opłata transakcyjna, którą możesz zapłacić, gdy oszacowanie opłat jest niedostępne.</translation>
     </message>
     <message>
         <source>This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit %s and cryptographic software written by Eric Young and UPnP software written by Thomas Bernard. Paper wallet art provided by Anacoluthia.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ten produkt zawiera oprogramowanie opracowane przez OpenSSL Project do użytku w pakiecie OpenSSL Toolkit %s, oprogramowanie kryptograficzne napisane przez Erica Younga oraz oprogramowanie UPnP napisane przez Thomasa Bernarda. Autorem grafiki portfela papierowego jest Anacoluthia.</translation>
     </message>
     <message>
         <source>Unable to rewind the database to a pre-fork state. You will need to redownload the blockchain</source>
-        <translation type="unfinished"></translation>
+        <translation>Nie można cofnąć bazy danych do stanu sprzed rozwidlenia. Konieczne będzie ponowne pobranie łańcucha bloków</translation>
     </message>
     <message>
         <source>Username and hashed password for JSON-RPC connections. The field &lt;userpw&gt; comes in the format: &lt;USERNAME&gt;:&lt;SALT&gt;$&lt;HASH&gt;. A canonical python script is included in share/rpcuser. The client then connects normally using the rpcuser=&lt;USERNAME&gt;/rpcpassword=&lt;PASSWORD&gt; pair of arguments. This option can be specified multiple times</source>
-        <translation type="unfinished"></translation>
+        <translation>Nazwa użytkownika i skrót hasła dla połączeń JSON-RPC. Pole &lt;userpw&gt; ma format: &lt;USERNAME&gt;:&lt;SALT&gt;$&lt;HASH&gt;. Wzorcowy skrypt w języku Python znajduje się w share/rpcuser. Klient łączy się następnie w zwykły sposób, używając pary argumentów rpcuser=&lt;USERNAME&gt;/rpcpassword=&lt;PASSWORD&gt;. Ta opcja może być podana wiele razy</translation>
     </message>
     <message>
         <source>Wallet will not create transactions that violate mempool chain limits (default: %u)</source>
-        <translation type="unfinished"></translation>
+        <translation>Portfel nie będzie tworzyć transakcji naruszających limity łańcucha transakcji w mempoolu (domyślnie: %u)</translation>
     </message>
     <message>
         <source>Warning: The network does not appear to fully agree! Some miners appear to be experiencing issues.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ostrzeżenie: Wygląda na to, że w sieci nie ma pełnej zgodności! Niektórzy górnicy mogą mieć problemy.</translation>
     </message>
     <message>
         <source>Warning: Unknown block versions being mined! It&apos;s possible unknown rules are in effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Ostrzeżenie: Wydobywane są bloki o nieznanej wersji! Możliwe, że obowiązują nieznane reguły</translation>
     </message>
     <message>
         <source>Warning: We do not appear to fully agree with our peers! You may need to upgrade, or other nodes may need to upgrade.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ostrzeżenie: Wygląda na to, że nie ma pełnej zgodności z innymi węzłami! Możliwe, że Ty lub inne węzły musicie zaktualizować oprogramowanie.</translation>
     </message>
     <message>
         <source>Whitelist peers connecting from the given IP address (e.g. 1.2.3.4) or CIDR notated network (e.g. 1.2.3.0/24). Can be specified multiple times.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dodaj do białej listy węzły łączące się z podanego adresu IP (np. 1.2.3.4) lub sieci w notacji CIDR (np. 1.2.3.0/24). Może być podane wiele razy.</translation>
     </message>
     <message>
         <source>You need to rebuild the database using -reindex to go back to unpruned mode.  This will redownload the entire blockchain</source>
-        <translation type="unfinished"></translation>
+        <translation>Aby wrócić do trybu bez przycinania, musisz przebudować bazę danych, używając -reindex. Spowoduje to ponowne pobranie całego łańcucha bloków</translation>
     </message>
     <message>
         <source>Amaze</source>
-        <translation type="unfinished"></translation>
+        <translation>Niesamowita</translation>
     </message>
     <message>
         <source>Chain selection options:</source>
-        <translation type="unfinished"></translation>
+        <translation>Opcje wyboru łańcucha:</translation>
     </message>
     <message>
         <source>Change index out of range</source>
-        <translation type="unfinished"></translation>
+        <translation>Indeks reszty poza zakresem</translation>
     </message>
     <message>
         <source>Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Domyślna</translation>
     </message>
     <message>
         <source>Enable publish hash transaction in &lt;address&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>Włącz publikowanie skrótów transakcji na &lt;address&gt;</translation>
     </message>
     <message>
         <source>Enable publish raw block in &lt;address&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>Włącz publikowanie surowych bloków na &lt;address&gt;</translation>
     </message>
     <message>
         <source>Enable publish raw transaction in &lt;address&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>Włącz publikowanie surowych transakcji na &lt;address&gt;</translation>
     </message>
     <message>
         <source>Enable transaction replacement in the memory pool (default: %u)</source>
-        <translation type="unfinished"></translation>
+        <translation>Włącz zastępowanie transakcji w mempoolu (domyślnie: %u)</translation>
     </message>
     <message>
         <source>Error loading %s: You can&apos;t disable HD on a already existing HD wallet</source>
-        <translation type="unfinished"></translation>
+        <translation>Błąd wczytywania %s: Nie można wyłączyć HD w już istniejącym portfelu HD</translation>
     </message>
     <message>
         <source>Keypool ran out, please call keypoolrefill first</source>
-        <translation type="unfinished"></translation>
+        <translation>Pula kluczy się wyczerpała, najpierw wywołaj keypoolrefill</translation>
     </message>
     <message>
         <source>Many generous</source>
-        <translation type="unfinished"></translation>
+        <translation>Wielce hojna</translation>
     </message>
     <message>
         <source>Minimum</source>
-        <translation type="unfinished"></translation>
+        <translation>Minimalna</translation>
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished"></translation>
+        <translation>Większa</translation>
     </message>
     <message>
         <source>Rewinding blocks...</source>
-        <translation type="unfinished"></translation>
+        <translation>Cofanie bloków...</translation>
     </message>
     <message>
         <source>Send transactions with full-RBF opt-in enabled (default: %u)</source>
-        <translation type="unfinished"></translation>
+        <translation>Wysyłaj transakcje z włączoną zgodą na pełne RBF (domyślnie: %u)</translation>
     </message>
     <message>
         <source>Set maximum BIP141 block weight (default: %d)</source>
-        <translation type="unfinished"></translation>
+        <translation>Ustaw maksymalną wagę bloku według BIP141 (domyślnie: %d)</translation>
     </message>
     <message>
         <source>Starting network threads...</source>
-        <translation type="unfinished"></translation>
+        <translation>Uruchamianie wątków sieciowych...</translation>
     </message>
     <message>
         <source>Such expensive</source>
-        <translation type="unfinished"></translation>
+        <translation>Bardzo droga</translation>
     </message>
     <message>
         <source>The wallet will avoid paying less than the minimum relay fee.</source>
-        <translation type="unfinished"></translation>
+        <translation>Portfel będzie unikać płacenia mniej niż minimalna opłata za przekazywanie.</translation>
     </message>
     <message>
         <source>This is the minimum transaction fee you pay on every transaction.</source>
-        <translation type="unfinished"></translation>
+        <translation>To minimalna opłata transakcyjna, którą płacisz przy każdej transakcji.</translation>
     </message>
     <message>
         <source>This is the transaction fee you will pay if you send a transaction.</source>
-        <translation type="unfinished"></translation>
+        <translation>To opłata transakcyjna, którą zapłacisz, jeśli wyślesz transakcję.</translation>
     </message>
     <message>
         <source>Transaction has too long of a mempool chain</source>
-        <translation type="unfinished"></translation>
+        <translation>Transakcja ma zbyt długi łańcuch zależności w mempoolu</translation>
     </message>
     <message>
         <source>Use Namecoin-compatible AuxPow API structure, (default: %u)</source>
-        <translation type="unfinished"></translation>
+        <translation>Użyj struktury API AuxPow zgodnej z Namecoin (domyślnie: %u)</translation>
     </message>
     <message>
         <source>Use the test chain</source>
-        <translation type="unfinished"></translation>
+        <translation>Użyj łańcucha testowego</translation>
     </message>
     <message>
         <source>Warning: unknown new rules activated (versionbit %i)</source>
-        <translation type="unfinished"></translation>
+        <translation>Ostrzeżenie: aktywowano nieznane nowe reguły (versionbit %i)</translation>
     </message>
     <message>
         <source>Whether to operate in a blocks only mode (default: %u)</source>
-        <translation type="unfinished"></translation>
+        <translation>Czy działać w trybie tylko bloków (domyślnie: %u)</translation>
     </message>
     <message>
         <source>Wow</source>
-        <translation type="unfinished"></translation>
+        <translation>Wow</translation>
     </message>
     <message>
         <source>Execute command when a wallet transaction changes (%s in cmd is replaced by TxID, %i with block height, with a value of 0 if tx is no longer in chaintip)</source>
-        <translation type="unfinished"></translation>
+        <translation>Wykonaj polecenie, gdy zmieni się transakcja portfela (%s w poleceniu jest zastępowane identyfikatorem TxID, a %i wysokością bloku, przy czym wartość 0 oznacza, że transakcji nie ma już w najlepszym łańcuchu)</translation>
     </message>
     <message>
         <source>Enable BIP-70 PaymentServer (default: 0)</source>
