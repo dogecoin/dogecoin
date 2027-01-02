@@ -125,9 +125,6 @@ UniValue importprivkey(const JSONRPCRequest& request)
     if (request.params.size() > 2)
         fRescan = request.params[2].get_bool();
 
-    if (fRescan && fPruneMode)
-        throw JSONRPCError(RPC_WALLET_ERROR, "Rescan is disabled in pruned mode");
-
     CBitcoinSecret vchSecret;
     bool fGood = vchSecret.SetString(strSecret);
 
@@ -139,6 +136,13 @@ UniValue importprivkey(const JSONRPCRequest& request)
     CPubKey pubkey = key.GetPubKey();
     assert(key.VerifyPubKey(pubkey));
     CKeyID vchAddress = pubkey.GetID();
+
+    uint32_t nHeight = 1;
+    if (fRescan && !pwalletMain->HaveKey(vchAddress)) {
+        nHeight = getHeightParamFromRequest(request, 3);
+        EnsureBlocksAvailableFrom(nHeight);
+    }
+
     {
         pwalletMain->MarkDirty();
         pwalletMain->SetAddressBook(vchAddress, strLabel, "receive");
@@ -152,10 +156,8 @@ UniValue importprivkey(const JSONRPCRequest& request)
         if (!pwalletMain->AddKeyPubKey(key, pubkey))
             throw JSONRPCError(RPC_WALLET_ERROR, "Error adding key to wallet");
 
-        if (fRescan) {
-            const uint32_t nHeight = getHeightParamFromRequest(request, 3);
+        if (fRescan)
             attemptRescanFromHeight(nHeight);
-        }
     }
 
     return NullUniValue;
@@ -172,6 +174,21 @@ uint32_t getHeightParamFromRequest(const JSONRPCRequest& request, const size_t p
         throw JSONRPCError(RPC_INVALID_PARAMETER, "Block height out of range");
 
     return nHeight;
+}
+
+void EnsureBlocksAvailableFrom(const int nHeight)
+{
+    AssertLockHeld(cs_main);
+
+    if (!fPruneMode)
+        return;
+
+    const CBlockIndex* pindex = chainActive.Tip();
+    while (pindex->pprev && (pindex->pprev->nStatus & BLOCK_HAVE_DATA))
+        pindex = pindex->pprev;
+
+    if (nHeight < pindex->nHeight)
+        throw JSONRPCError(RPC_WALLET_ERROR, strprintf("Cannot rescan from block %d, because blocks before %d are pruned", nHeight, pindex->nHeight));
 }
 
 void attemptRescanFromHeight(const uint32_t nHeight)
@@ -260,15 +277,18 @@ UniValue importaddress(const JSONRPCRequest& request)
     if (request.params.size() > 2)
         fRescan = request.params[2].get_bool();
 
-    if (fRescan && fPruneMode)
-        throw JSONRPCError(RPC_WALLET_ERROR, "Rescan is disabled in pruned mode");
-
     // Whether to import a p2sh version, too
     bool fP2SH = false;
     if (request.params.size() > 3)
         fP2SH = request.params[3].get_bool();
 
     LOCK2(cs_main, pwalletMain->cs_wallet);
+
+    uint32_t nHeight = 1;
+    if (fRescan) {
+        nHeight = getHeightParamFromRequest(request, 4);
+        EnsureBlocksAvailableFrom(nHeight);
+    }
 
     CBitcoinAddress address(request.params[0].get_str());
     if (address.IsValid()) {
@@ -282,10 +302,8 @@ UniValue importaddress(const JSONRPCRequest& request)
         throw JSONRPCError(RPC_INVALID_ADDRESS_OR_KEY, "Invalid Dogecoin address or script");
     }
 
-    if (fRescan) {
-        const uint32_t nHeight = getHeightParamFromRequest(request, 4);
+    if (fRescan)
         attemptRescanFromHeight(nHeight);
-    }
 
     return NullUniValue;
 }
@@ -421,9 +439,6 @@ UniValue importpubkey(const JSONRPCRequest& request)
     if (request.params.size() > 2)
         fRescan = request.params[2].get_bool();
 
-    if (fRescan && fPruneMode)
-        throw JSONRPCError(RPC_WALLET_ERROR, "Rescan is disabled in pruned mode");
-
     if (!IsHex(request.params[0].get_str()))
         throw JSONRPCError(RPC_INVALID_ADDRESS_OR_KEY, "Pubkey must be a hex string");
     std::vector<unsigned char> data(ParseHex(request.params[0].get_str()));
@@ -433,13 +448,17 @@ UniValue importpubkey(const JSONRPCRequest& request)
 
     LOCK2(cs_main, pwalletMain->cs_wallet);
 
+    uint32_t nHeight = 1;
+    if (fRescan) {
+        nHeight = getHeightParamFromRequest(request, 3);
+        EnsureBlocksAvailableFrom(nHeight);
+    }
+
     ImportAddress(CBitcoinAddress(pubKey.GetID()), strLabel);
     ImportScript(GetScriptForRawPubKey(pubKey), strLabel, false);
 
-    if (fRescan) {
-        const uint32_t nHeight = getHeightParamFromRequest(request, 3);
+    if (fRescan)
         attemptRescanFromHeight(nHeight);
-    }
 
     return NullUniValue;
 }
