@@ -108,16 +108,14 @@ bool ImportKeysDialog::importKey()
     assert(key.VerifyPubKey(pubkey));
     CKeyID vchAddress = pubkey.GetID();
 
-    pwalletMain->MarkDirty();
-    pwalletMain->SetAddressBook(vchAddress, privateKeyLabel.toStdString(), "receive");
-
     if (pwalletMain->HaveKey(vchAddress)) {
         vchSecret.SetString("");
-        ui->privateKeyImportTextMessage->setText(
-            tr("Invalid address generated from private key; please check and try again!"
-        ));
+        ui->privateKeyImportTextMessage->setText(tr("This private key is already in your wallet."));
         return false;
     }
+
+    pwalletMain->MarkDirty();
+    pwalletMain->SetAddressBook(vchAddress, privateKeyLabel.toStdString(), "receive");
 
     pwalletMain->mapKeyMetadata[vchAddress].nCreateTime = 1;
 
