@@ -14,6 +14,7 @@
 #include "rpc/server.h"
 #include "test/test_bitcoin.h"
 #include "validation.h"
+#include "wallet/coincontrol.h"
 #include "wallet/test/wallet_test_fixture.h"
 
 #include <boost/foreach.hpp>
@@ -365,6 +366,60 @@ BOOST_AUTO_TEST_CASE(ApproximateBestSubset)
     BOOST_CHECK_EQUAL(setCoinsRet.size(), 2U);
 
     empty_wallet();
+}
+
+BOOST_FIXTURE_TEST_CASE(min_input_value, TestChain240Setup)
+{
+    CWallet wallet;
+    LOCK2(cs_main, wallet.cs_wallet);
+    wallet.AddKeyPubKey(coinbaseKey, coinbaseKey.GetPubKey());
+    wallet.ScanForWalletTransactions(chainActive.Genesis());
+
+    std::vector<COutput> vCoins;
+    wallet.AvailableCoins(vCoins);
+    BOOST_REQUIRE(!vCoins.empty());
+    // Use the largest coin, because the block reward changes within the test chain
+    CAmount nCoinValue = 0;
+    COutPoint coin;
+    for (const COutput& out : vCoins) {
+        const CAmount nValue = out.tx->tx->vout[out.i].nValue;
+        if (nValue > nCoinValue) {
+            nCoinValue = nValue;
+            coin = COutPoint(out.tx->GetHash(), out.i);
+        }
+    }
+
+    const auto createTransaction = [&](const CCoinControl* coinControl) {
+        CWalletTx wtx;
+        CReserveKey reservekey(&wallet);
+        CAmount nFee;
+        int nChangePos = -1;
+        std::string strError;
+        const CRecipient recipient = {GetScriptForRawPubKey(coinbaseKey.GetPubKey()), nCoinValue, true};
+        return wallet.CreateTransaction({recipient}, wtx, reservekey, nFee, nChangePos, strError, coinControl);
+    };
+
+    // Coins of exactly the minimum are still used
+    CWallet::minInputValue = nCoinValue;
+    BOOST_CHECK(createTransaction(nullptr));
+
+    CWallet::minInputValue = nCoinValue + 1;
+    BOOST_CHECK(!createTransaction(nullptr));
+
+    // Coins that the user selected are used, whether others may be added or not
+    CCoinControl coinControl;
+    coinControl.Select(coin);
+    coinControl.fAllowOtherInputs = false;
+    BOOST_CHECK(createTransaction(&coinControl));
+    coinControl.fAllowOtherInputs = true;
+    BOOST_CHECK(createTransaction(&coinControl));
+
+    // The coins stay visible
+    std::vector<COutput> vCoinsAfter;
+    wallet.AvailableCoins(vCoinsAfter);
+    BOOST_CHECK_EQUAL(vCoinsAfter.size(), vCoins.size());
+
+    CWallet::minInputValue = DEFAULT_MIN_INPUT_VALUE;
 }
 
 BOOST_FIXTURE_TEST_CASE(rescan, TestChain240Setup)

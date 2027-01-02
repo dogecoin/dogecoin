@@ -66,6 +66,8 @@ static const CAmount DEFAULT_TRANSACTION_MINFEE = RECOMMENDED_MIN_TX_FEE;
  *         adoption of new hard dust limit
  */
 static const CAmount DEFAULT_DISCARD_THRESHOLD = COIN / 100;
+//! -mininputvalue default
+static const CAmount DEFAULT_MIN_INPUT_VALUE = 0;
 
 //! minimum recommended increment for BIP 125 replacement txs
 /*
@@ -796,6 +798,7 @@ public:
     static CFeeRate minTxFee;
     static CFeeRate fallbackFee;
     static CAmount discardThreshold;
+    static CAmount minInputValue;
 
     /**
      * Minimum change as a function of discardThreshold
