@@ -173,6 +173,7 @@ testScripts = [
     'p2p-leaktests.py',
     'replace-by-fee.py',
     'rescan.py',
+    'chainstate-mismatch.py',
     'wallet_create_tx.py',
     'liststucktransactions.py',
     'getblock.py',
