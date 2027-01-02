@@ -68,6 +68,11 @@ CFeeRate CWallet::fallbackFee = CFeeRate(DEFAULT_FALLBACK_FEE);
  */
 CAmount CWallet::discardThreshold = DEFAULT_DISCARD_THRESHOLD;
 
+/**
+ * Coins smaller than this are not selected automatically to fund a transaction
+ */
+CAmount CWallet::minInputValue = DEFAULT_MIN_INPUT_VALUE;
+
 /** @defgroup mapWallet
  *
  * @{
@@ -2481,7 +2486,9 @@ bool CWallet::CreateTransaction(const vector<CRecipient>& vecSend, CWalletTx& wt
             txNew.nLockTime = GetLocktimeForNewTransaction();
 
             std::vector<COutput> vAvailableCoins;
-            AvailableCoins(vAvailableCoins, true, coinControl);
+            // -mininputvalue must not drop coins that the user selected
+            const bool fOnlySelected = coinControl && coinControl->HasSelected() && !coinControl->fAllowOtherInputs;
+            AvailableCoins(vAvailableCoins, true, coinControl, fOnlySelected ? 1 : std::max<CAmount>(1, minInputValue));
 
             nFeeRet = 0;
             // Start with no fee and loop until there is enough fee
@@ -3651,6 +3658,8 @@ std::string CWallet::GetWalletHelpString(bool showDebug)
                                                                     CURRENCY_UNIT, FormatMoney(DEFAULT_DISCARD_THRESHOLD)));
     strUsage += HelpMessageOpt("-fallbackfee=<amt>", strprintf(_("A fee rate (in %s/kB) that will be used when fee estimation has insufficient data (default: %s)"),
                                                                CURRENCY_UNIT, FormatMoney(DEFAULT_FALLBACK_FEE)));
+    strUsage += HelpMessageOpt("-mininputvalue=<amt>", strprintf(_("Do not automatically select coins smaller than this (in %s) when sending; they can still be selected manually (default: %s)"),
+                                                               CURRENCY_UNIT, FormatMoney(DEFAULT_MIN_INPUT_VALUE)));
     strUsage += HelpMessageOpt("-mintxfee=<amt>", strprintf(_("Fees (in %s/kB) smaller than this are considered zero fee for transaction creation (default: %s)"),
                                                             CURRENCY_UNIT, FormatMoney(DEFAULT_TRANSACTION_MINFEE)));
     strUsage += HelpMessageOpt("-paytxfee=<amt>", strprintf(_("Fee (in %s/kB) to add to transactions you send (default: %s)"),
@@ -3983,6 +3992,14 @@ bool CWallet::ParameterInteraction()
             InitWarning(_("-discardthreshold is set very high! This is the output amount that the wallet will discard (to fee) if it is smaller than this setting."));
 
         CWallet::discardThreshold = nDiscardThreshold;
+    }
+    if (IsArgSet("-mininputvalue"))
+    {
+        CAmount nMinInputValue = 0;
+        if (!ParseMoney(GetArg("-mininputvalue", ""), nMinInputValue))
+            return InitError(AmountErrMsg("mininputvalue", GetArg("-mininputvalue", "")));
+
+        CWallet::minInputValue = nMinInputValue;
     }
     nTxConfirmTarget = GetArg("-txconfirmtarget", DEFAULT_TX_CONFIRM_TARGET);
     bSpendZeroConfChange = GetBoolArg("-spendzeroconfchange", DEFAULT_SPEND_ZEROCONF_CHANGE);
