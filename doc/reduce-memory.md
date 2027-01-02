@@ -39,7 +39,7 @@ threads take up 8MiB for the thread stack on a 64-bit system, and 4MiB in a
 
 ## Linux specific
 
-By default, since glibc `2.10`, the C library will create up to two heap arenas per core. This is known to cause excessive memory usage in some scenarios. To avoid this make a script that sets `MALLOC_ARENA_MAX` before starting dogecoind:
+By default, since glibc `2.10`, the C library will create up to two heap arenas per core on 32-bit systems, and up to eight on 64-bit systems. This is known to cause excessive memory usage in some scenarios. Dogecoin Core limits the number of arenas to 1 on 32-bit and to 4 on 64-bit systems. To reduce it further on a 64-bit system, make a script that sets `MALLOC_ARENA_MAX` before starting dogecoind:
 
 ```bash
 #!/usr/bin/env bash
@@ -47,4 +47,4 @@ export MALLOC_ARENA_MAX=1
 dogecoind
 ```
 
-The behavior was introduced to increase CPU locality of allocated memory and performance with concurrent allocation, so this setting could in theory reduce performance. However, in Dogecoin Core very little parallel allocation happens, so the impact is expected to be small or absent.
+The behavior was introduced to increase CPU locality of allocated memory and performance with concurrent allocation, so this setting can reduce performance. In Dogecoin Core little parallel allocation happens, so the impact is small in most cases, but RPC calls with large results can be slower.

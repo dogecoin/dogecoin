@@ -843,8 +843,14 @@ void SetupEnvironment()
     // arenas per core. This is known to cause excessive virtual address space
     // usage in our usage. Work around it by setting the maximum number of
     // arenas to 1.
+    // On 64-bit systems there can be eight arenas per core. Freed memory is
+    // often kept in its arena, so the memory usage grows with the number of
+    // threads that are used, e.g. with -rpcthreads. Limit the number to 4,
+    // unless the user has set a limit.
     if (sizeof(void*) == 4) {
         mallopt(M_ARENA_MAX, 1);
+    } else if (getenv("MALLOC_ARENA_MAX") == NULL) {
+        mallopt(M_ARENA_MAX, 4);
     }
 #endif
     // On most POSIX systems (e.g. Linux, but not BSD) the environment's locale
