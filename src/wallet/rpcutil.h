@@ -13,4 +13,7 @@
 
 fs::path GetBackupDirFromInput(std::string strUserFilename);
 
+/** Throws if a block of the active chain from nHeight on has been pruned. Requires cs_main. */
+void EnsureBlocksAvailableFrom(int nHeight);
+
 #endif // DOGECOIN_WALLET_UTIL_H

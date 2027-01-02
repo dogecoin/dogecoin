@@ -122,13 +122,15 @@ class RescanTest(BitcoinTestFramework):
         except JSONRPCException as e:
             assert("Block height out of range" in e.error["message"])
 
-        try:
-            pruned_node = self.nodes[2]
-            pruned_node.rescan(1)
-            raise AssertionError("rescan should throw JSON error when used on a pruned node")
-        except JSONRPCException as e:
-            assert("Currently works only on non-pruned nodes" in e.error["message"])
-
+        # A pruned node can rescan as long as it still has the blocks
+        pruned_node = self.nodes[2]
+        connect_nodes_bi(self.nodes, 1, 2)
+        sync_blocks(self.nodes)
+        assert_equal(pruned_node.getblockchaininfo()["pruned"], True)
+        pruned_node.importprivkey(address3_privkey, "add3", False)
+        assert_equal(pruned_node.getbalance("add3", 0), Decimal('0'))
+        pruned_node.rescan(2)
+        assert_equal(pruned_node.getbalance("add3", 0), Decimal('2.5'))
 
 
 if __name__ == '__main__':

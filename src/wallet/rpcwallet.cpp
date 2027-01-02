@@ -815,12 +815,12 @@ UniValue rescan(const JSONRPCRequest& request)
 
     const int nParams = request.params.size();
 
-    if (request.fHelp || nParams > 1 || fPruneMode)
+    if (request.fHelp || nParams > 1)
         throw runtime_error(
             "rescan ( \"height\" )\n"
             "\nRescan the wallet for transactions\n"
             "\nWARNING: this operation may take a long time!\n"
-            "\nCurrently works only on non-pruned nodes\n"
+            "\nOn a pruned node, all blocks from the given height must still be available (see pruneheight in getblockchaininfo)\n"
             "\nArguments:\n"
             "1. \"height\"  (number, optional) The block height from which to start rescanning\n"
             "2. \"label\"            (string, optional, default=\"\") An optional label\n"
@@ -851,6 +851,8 @@ UniValue rescan(const JSONRPCRequest& request)
         );
 
 
+    LOCK2(cs_main, pwalletMain->cs_wallet);
+
     CBlockIndex* pblockindex = chainActive.Genesis();
     int64_t nHeight = 0;
 
@@ -862,6 +864,7 @@ UniValue rescan(const JSONRPCRequest& request)
 
         pblockindex = chainActive[nHeight];
     }
+    EnsureBlocksAvailableFrom(nHeight);
 
     UniValue beforeObj(UniValue::VOBJ);
     beforeObj.pushKV("balance", ValueFromAmount(pwalletMain->GetBalance()));

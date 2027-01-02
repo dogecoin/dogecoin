@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base58.h"
 #include "rpc/server.h"
 #include "test/test_bitcoin.h"
 #include "validation.h"
@@ -23,6 +24,8 @@
 extern UniValue importmulti(const JSONRPCRequest& request);
 extern UniValue dumpwallet(const JSONRPCRequest& request);
 extern UniValue importwallet(const JSONRPCRequest& request);
+extern UniValue importprivkey(const JSONRPCRequest& request);
+extern UniValue rescan(const JSONRPCRequest& request);
 
 // how many times to run all the tests to have a chance to catch errors that only show up with particular random shuffles
 #define RUN_TESTS 100
@@ -430,6 +433,39 @@ BOOST_FIXTURE_TEST_CASE(rescan, TestChain240Setup)
 
         UniValue response = importmulti(request);
         BOOST_CHECK_EQUAL(response.write(), strprintf("[{\"success\":false,\"error\":{\"code\":-1,\"message\":\"Failed to rescan before time %d, transactions may be missing.\"}},{\"success\":true}]", newTip->GetBlockTimeMax()));
+        ::pwalletMain = backup;
+    }
+
+    // Verify rescan and importprivkey work from the first block that is still
+    // available, and fail before changing the wallet from an earlier height.
+    {
+        CWallet wallet;
+        CWallet *backup = ::pwalletMain;
+        ::pwalletMain = &wallet;
+        fPruneMode = true;
+
+        JSONRPCRequest request;
+        request.params.setArray();
+        BOOST_CHECK_THROW(::rescan(request), UniValue);
+        request.params.push_back(oldTip->nHeight);
+        BOOST_CHECK_THROW(::rescan(request), UniValue);
+        request.params.setArray();
+        request.params.push_back(newTip->nHeight);
+        BOOST_CHECK_NO_THROW(::rescan(request));
+
+        const CKeyID keyID = coinbaseKey.GetPubKey().GetID();
+        request.params.setArray();
+        request.params.push_back(CBitcoinSecret(coinbaseKey).ToString());
+        request.params.push_back("");
+        request.params.push_back(true);
+        BOOST_CHECK_THROW(::importprivkey(request), UniValue);
+        BOOST_CHECK(!wallet.HaveKey(keyID));
+        request.params.push_back(newTip->nHeight);
+        BOOST_CHECK_NO_THROW(::importprivkey(request));
+        BOOST_CHECK(wallet.HaveKey(keyID));
+        BOOST_CHECK_EQUAL(wallet.mapWallet.size(), 1);
+
+        fPruneMode = false;
         ::pwalletMain = backup;
     }
 }
