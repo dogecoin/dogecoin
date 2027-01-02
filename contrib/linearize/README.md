@@ -8,6 +8,10 @@ run using Python 3 but are compatible with Python 2.
 
 Required configuration file settings for linearize-hashes:
 * RPC: `rpcuser`, `rpcpassword`
+      or
+* RPC: `datadir`: Directory with the `.cookie` file that `dogecoind` writes when
+no `rpcpassword` is set. For testnet and regtest, this is the `testnet3` or
+`regtest` directory inside the data directory.
 
 Optional config file setting for linearize-hashes:
 * RPC: `host`  (Default: `127.0.0.1`)

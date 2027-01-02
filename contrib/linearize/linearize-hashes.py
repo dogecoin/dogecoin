@@ -16,6 +16,7 @@ except ImportError: # Python 2
 import json
 import re
 import base64
+import os
 import sys
 
 settings = {}
@@ -94,6 +95,11 @@ def get_block_hashes(settings, max_blocks_per_call=10000):
 
 		height += num_blocks
 
+def read_rpc_cookie(datadir):
+	""" Returns the username and password that dogecoind wrote to its cookie file """
+	with open(os.path.join(os.path.expanduser(datadir), '.cookie')) as f:
+		return f.readline().strip().split(':', 1)
+
 if __name__ == '__main__':
 	if len(sys.argv) != 2:
 		print("Usage: linearize-hashes.py CONFIG-FILE")
@@ -124,8 +130,14 @@ if __name__ == '__main__':
 	if 'rev_hash_bytes' not in settings:
 		settings['rev_hash_bytes'] = 'false'
 	if 'rpcuser' not in settings or 'rpcpassword' not in settings:
-		print("Missing username and/or password in cfg file", file=stderr)
-		sys.exit(1)
+		if 'datadir' not in settings:
+			print("Missing rpcuser and rpcpassword, or datadir, in cfg file", file=sys.stderr)
+			sys.exit(1)
+		try:
+			settings['rpcuser'], settings['rpcpassword'] = read_rpc_cookie(settings['datadir'])
+		except (IOError, ValueError) as e:
+			print("Cannot read the RPC cookie, is the server running?", e, file=sys.stderr)
+			sys.exit(1)
 
 	settings['port'] = int(settings['port'])
 	settings['min_height'] = int(settings['min_height'])
