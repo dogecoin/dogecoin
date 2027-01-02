@@ -2347,15 +2347,16 @@ UniValue lockunspent(const JSONRPCRequest& request)
     if (!EnsureWalletIsAvailable(request.fHelp))
         return NullUniValue;
 
-    if (request.fHelp || request.params.size() < 1 || request.params.size() > 2)
+    if (request.fHelp || request.params.size() < 1 || request.params.size() > 3)
         throw runtime_error(
-            "lockunspent unlock ([{\"txid\":\"txid\",\"vout\":n},...])\n"
+            "lockunspent unlock ( [{\"txid\":\"txid\",\"vout\":n},...] options )\n"
             "\nUpdates list of temporarily unspendable outputs.\n"
             "Temporarily lock (unlock=false) or unlock (unlock=true) specified transaction outputs.\n"
             "If no transaction outputs are specified when unlocking then all current locked transaction outputs are unlocked.\n"
             "A locked transaction output will not be chosen by automatic coin selection, when spending dogecoins.\n"
-            "Locks are stored in memory only. Nodes start with zero locked outputs, and the locked output list\n"
-            "is always cleared (by virtue of process exit) when a node stops or fails.\n"
+            "By default, locks are stored in memory only, and are cleared when the node stops or fails.\n"
+            "Locks that are set with the option \"persistent\" are also stored in the wallet file.\n"
+            "Unlocking an output always removes it from the wallet file, and so does spending it.\n"
             "Also see the listunspent call\n"
             "\nArguments:\n"
             "1. unlock            (boolean, required) Whether to unlock (true) or lock (false) the specified transactions\n"
@@ -2367,6 +2368,11 @@ UniValue lockunspent(const JSONRPCRequest& request)
             "       }\n"
             "       ,...\n"
             "     ]\n"
+            "3. options           (json object, optional)\n"
+            "     {\n"
+            "       \"persistent\": true|false  (boolean, optional, default=false) Store the locks in the wallet file, so that the outputs\n"
+            "                                  are still locked after a restart. Ignored when unlocking.\n"
+            "     }\n"
 
             "\nResult:\n"
             "true|false    (boolean) Whether the command was successful or not\n"
@@ -2389,14 +2395,22 @@ UniValue lockunspent(const JSONRPCRequest& request)
     if (request.params.size() == 1)
         RPCTypeCheck(request.params, boost::assign::list_of(UniValue::VBOOL));
     else
-        RPCTypeCheck(request.params, boost::assign::list_of(UniValue::VBOOL)(UniValue::VARR));
+        RPCTypeCheck(request.params, boost::assign::list_of(UniValue::VBOOL)(UniValue::VARR)(UniValue::VOBJ));
 
     bool fUnlock = request.params[0].get_bool();
 
     if (request.params.size() == 1) {
-        if (fUnlock)
-            pwalletMain->UnlockAllCoins();
+        if (fUnlock && !pwalletMain->UnlockAllCoins())
+            throw JSONRPCError(RPC_WALLET_ERROR, "Failed to remove the locks from the wallet file");
         return true;
+    }
+
+    bool fPersistent = false;
+    if (request.params.size() > 2) {
+        const UniValue& options = request.params[2];
+        RPCTypeCheckObj(options, {{"persistent", UniValueType(UniValue::VBOOL)}}, true, true);
+        if (options.exists("persistent"))
+            fPersistent = options["persistent"].get_bool();
     }
 
     UniValue outputs = request.params[1].get_array();
@@ -2422,10 +2436,8 @@ UniValue lockunspent(const JSONRPCRequest& request)
 
         COutPoint outpt(uint256S(txid), nOutput);
 
-        if (fUnlock)
-            pwalletMain->UnlockCoin(outpt);
-        else
-            pwalletMain->LockCoin(outpt);
+        if (!(fUnlock ? pwalletMain->UnlockCoin(outpt) : pwalletMain->LockCoin(outpt, fPersistent)))
+            throw JSONRPCError(RPC_WALLET_ERROR, "Failed to update the locks in the wallet file");
     }
 
     return true;
@@ -3259,7 +3271,7 @@ static const CRPCCommand commands[] =
     { "wallet",             "listtransactions",         &listtransactions,         false,  {"account","count","skip","include_watchonly"} },
     { "wallet",             "liststucktransactions",    &liststucktransactions,    false,  {"verbose","include_watchonly"} },
     { "wallet",             "listunspent",              &listunspent,              false,  {"minconf","maxconf","addresses","include_unsafe","query_options"} },
-    { "wallet",             "lockunspent",              &lockunspent,              true,   {"unlock","transactions"} },
+    { "wallet",             "lockunspent",              &lockunspent,              true,   {"unlock","transactions","options"} },
     { "wallet",             "move",                     &movecmd,                  false,  {"fromaccount","toaccount","amount","minconf","comment"} },
     { "wallet",             "rescan",                   &rescan,                   false,  {"height"} },
     { "wallet",             "sendfrom",                 &sendfrom,                 false,  {"fromaccount","toaddress","amount","minconf","comment","comment_to"} },

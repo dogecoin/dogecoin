@@ -528,6 +528,14 @@ ReadKeyValue(CWallet* pwallet, CDataStream& ssKey, CDataStream& ssValue,
                 return false;
             }
         }
+        else if (strType == "lockedutxo")
+        {
+            uint256 hash;
+            uint32_t n;
+            ssKey >> hash;
+            ssKey >> n;
+            pwallet->LockCoin(COutPoint(hash, n));
+        }
         else if (strType == "hdchain")
         {
             CHDChain chain;
@@ -942,6 +950,18 @@ bool CWalletDB::EraseDestData(const std::string &address, const std::string &key
 {
     nWalletDBUpdateCounter++;
     return Erase(std::make_pair(std::string("destdata"), std::make_pair(address, key)));
+}
+
+bool CWalletDB::WriteLockedUTXO(const COutPoint& output)
+{
+    nWalletDBUpdateCounter++;
+    return Write(std::make_pair(std::string("lockedutxo"), std::make_pair(output.hash, output.n)), '1');
+}
+
+bool CWalletDB::EraseLockedUTXO(const COutPoint& output)
+{
+    nWalletDBUpdateCounter++;
+    return Erase(std::make_pair(std::string("lockedutxo"), std::make_pair(output.hash, output.n)));
 }
 
 
