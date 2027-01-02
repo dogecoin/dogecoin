@@ -174,6 +174,7 @@ testScripts = [
     'replace-by-fee.py',
     'rescan.py',
     'wallet_create_tx.py',
+    'rpcinfo.py',
     'liststucktransactions.py',
     'getblock.py',
     'getblockstats.py',
