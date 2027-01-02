@@ -25,7 +25,7 @@
 
 import struct
 import socket
-import asyncore
+import select
 import time
 import sys
 import random
@@ -37,6 +37,7 @@ from threading import RLock
 from threading import Thread
 import logging
 import copy
+import traceback
 import ltc_scrypt
 from test_framework.siphash import siphash256
 
@@ -56,9 +57,7 @@ NODE_GETUTXO = (1 << 1)
 NODE_BLOOM = (1 << 2)
 NODE_WITNESS = (1 << 3)
 
-# Keep our own socket map for asyncore, so that we can track disconnects
-# ourselves (to workaround an issue with closing an asyncore socket when
-# using select)
+# The connections that the network thread polls, by file descriptor
 mininode_socket_map = dict()
 
 # One lock for synchronizing all data access between the networking thread (see
@@ -1623,7 +1622,7 @@ class SingleNodeConnCB(NodeConnCB):
 
 # The actual NodeConn class
 # This class provides an interface for a p2p connection to a specified node
-class NodeConn(asyncore.dispatcher):
+class NodeConn():
     messagemap = {
         b"version": msg_version,
         b"verack": msg_verack,
@@ -1657,17 +1656,12 @@ class NodeConn(asyncore.dispatcher):
     def __init__(self, dstaddr, dstport, rpc, callback, net="regtest", services=NODE_NETWORK, send_version=True):
         assert not local_peers_whitelisted(), \
             "mininode peers connect from 127.0.0.1; set whitelist_local_peers = False on the test"
-        # create_socket() registers this socket in the map the network thread
-        # polls, so hold the lock until the connection is fully set up. Without
-        # it the thread can poll the half-built socket, see it as writable,
-        # try to send before connect() has run, get ENOTCONN, and close the
-        # connection under us.
         with mininode_lock:
-            asyncore.dispatcher.__init__(self, map=mininode_socket_map)
             self.log = logging.getLogger("NodeConn(%s:%d)" % (dstaddr, dstport))
             self.dstaddr = dstaddr
             self.dstport = dstport
-            self.create_socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.socket.setblocking(False)
             self.sendbuf = b""
             self.recvbuf = b""
             self.ver_send = 209
@@ -1692,11 +1686,17 @@ class NodeConn(asyncore.dispatcher):
             print('MiniNode: Connecting to Dogecoin Node IP # ' + dstaddr + ':' \
                 + str(dstport))
 
-            try:
-                self.connect((dstaddr, dstport))
-            except:
-                self.handle_close()
             self.rpc = rpc
+            try:
+                self.socket.connect((dstaddr, dstport))
+            except BlockingIOError:
+                pass
+            except OSError:
+                self.handle_close()
+            # Register last, so that the network thread never polls a socket
+            # that is not connecting yet.
+            if self.state != "closed":
+                mininode_socket_map[self.socket.fileno()] = self
         NetworkThread.wake()
 
     def show_debug_msg(self, msg):
@@ -1709,32 +1709,32 @@ class NodeConn(asyncore.dispatcher):
             self.cb.on_open(self)
 
     def handle_close(self):
-        self.show_debug_msg("MiniNode: Closing Connection to %s:%d... "
-                            % (self.dstaddr, self.dstport))
-        self.state = "closed"
-        self.recvbuf = b""
-        self.sendbuf = b""
-        try:
-            self.close()
-        except:
-            pass
+        with mininode_lock:
+            if self.state == "closed":
+                return
+            self.show_debug_msg("MiniNode: Closing Connection to %s:%d... "
+                                % (self.dstaddr, self.dstport))
+            self.state = "closed"
+            self.recvbuf = b""
+            self.sendbuf = b""
+            mininode_socket_map.pop(self.socket.fileno(), None)
+            self.socket.close()
         self.cb.on_close(self)
 
     def handle_read(self):
         try:
-            t = self.recv(8192)
-            if len(t) > 0:
-                self.recvbuf += t
-                self.got_data()
-            else:
-                self.show_debug_msg("MiniNode: Closing connection to %s:%d after peer disconnect..."
-                                    % (self.dstaddr, self.dstport))
-                self.handle_close()
-        except:
-            pass
-
-    def readable(self):
-        return True
+            t = self.socket.recv(8192)
+        except BlockingIOError:
+            return
+        except OSError:
+            t = b""
+        if len(t) > 0:
+            self.recvbuf += t
+            self.got_data()
+        else:
+            self.show_debug_msg("MiniNode: Closing connection to %s:%d after peer disconnect..."
+                                % (self.dstaddr, self.dstport))
+            self.handle_close()
 
     def writable(self):
         with mininode_lock:
@@ -1744,17 +1744,20 @@ class NodeConn(asyncore.dispatcher):
 
     def handle_write(self):
         with mininode_lock:
-            # asyncore does not expose socket connection, only the first read/write
-            # event, thus we must check connection manually here to know when we
-            # actually connect
+            # The first write event tells that connect() has finished
             if self.state == "connecting":
+                if self.socket.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) != 0:
+                    self.handle_close()
+                    return
                 self.handle_connect()
             if not self.writable():
                 return
 
             try:
-                sent = self.send(self.sendbuf)
-            except:
+                sent = self.socket.send(self.sendbuf)
+            except BlockingIOError:
+                return
+            except OSError:
                 self.handle_close()
                 return
             self.sendbuf = self.sendbuf[sent:]
@@ -1837,32 +1840,6 @@ class NodeConn(asyncore.dispatcher):
         NetworkThread.wake()
 
 
-class _Waker(asyncore.dispatcher):
-    """
-    Read end of a socketpair that lives in the socket map so that another
-    thread can interrupt the network thread's poll. It carries no data.
-    """
-    disconnect = False
-
-    def __init__(self, sock):
-        asyncore.dispatcher.__init__(self, sock, map=mininode_socket_map)
-
-    def readable(self):
-        return True
-
-    def writable(self):
-        return False
-
-    def handle_read(self):
-        try:
-            self.recv(4096)
-        except OSError:
-            pass
-
-    def handle_close(self):
-        pass
-
-
 class NetworkThread(Thread):
     # How long to block in poll when nothing is happening. Anything queued by
     # another thread interrupts it via wake(), so this is only a safety net.
@@ -1884,25 +1861,44 @@ class NetworkThread(Thread):
         wake_r, wake_w = socket.socketpair()
         wake_r.setblocking(False)
         wake_w.setblocking(False)
-        waker = _Waker(wake_r)
         NetworkThread._wake_sock = wake_w
         try:
-            # Run while there is any socket other than our own waker.
-            while any(obj is not waker for obj in list(mininode_socket_map.values())):
-                # We check for whether to disconnect outside of the asyncore
-                # loop to workaround the behavior of asyncore when using
-                # select
-                disconnected = []
-                for fd, obj in list(mininode_socket_map.items()):
-                    if obj.disconnect:
-                        disconnected.append(obj)
-                [ obj.handle_close() for obj in disconnected ]
-                asyncore.loop(self.IDLE_TIMEOUT, use_poll=True, map=mininode_socket_map, count=1)
+            while mininode_socket_map:
+                for conn in list(mininode_socket_map.values()):
+                    if conn.disconnect:
+                        conn.handle_close()
+                self.poll(wake_r)
         finally:
             if NetworkThread._wake_sock is wake_w:
                 NetworkThread._wake_sock = None
-            waker.close()
+            wake_r.close()
             wake_w.close()
+
+    def poll(self, wake_r):
+        """Wait for socket events once and pass them to the connections."""
+        poller = select.poll()
+        poller.register(wake_r, select.POLLIN)
+        with mininode_lock:
+            for fd, conn in mininode_socket_map.items():
+                poller.register(fd, select.POLLIN | (select.POLLOUT if conn.writable() else 0))
+
+        for fd, event in poller.poll(self.IDLE_TIMEOUT * 1000):
+            if fd == wake_r.fileno():
+                wake_r.recv(4096)
+                continue
+            conn = mininode_socket_map.get(fd)
+            if conn is None:
+                continue
+            try:
+                if event & select.POLLOUT:
+                    conn.handle_write()
+                if event & select.POLLIN and conn.state != "closed":
+                    conn.handle_read()
+                elif event & (select.POLLHUP | select.POLLERR | select.POLLNVAL):
+                    conn.handle_close()
+            except Exception:
+                traceback.print_exc()
+                conn.handle_close()
 
 
 # An exception we can raise if we detect a potential disconnect
