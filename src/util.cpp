@@ -113,6 +113,8 @@ CCriticalSection cs_args;
 map<string, string> mapArgs;
 static map<string, vector<string> > _mapMultiArgs;
 const map<string, vector<string> >& mapMultiArgs = _mapMultiArgs;
+static vector<pair<string, string> > vCommandLineArgs;
+static vector<pair<string, string> > vConfigFileArgs;
 bool fDebug = false;
 bool fPrintToConsole = false;
 bool fPrintToDebugLog = true;
@@ -358,6 +360,8 @@ void ParseParameters(int argc, const char* const argv[])
     LOCK(cs_args);
     mapArgs.clear();
     _mapMultiArgs.clear();
+    vCommandLineArgs.clear();
+    vConfigFileArgs.clear();
 
     for (int i = 1; i < argc; i++)
     {
@@ -386,6 +390,7 @@ void ParseParameters(int argc, const char* const argv[])
 
         mapArgs[str] = strValue;
         _mapMultiArgs[str].push_back(strValue);
+        vCommandLineArgs.push_back(make_pair(str, strValue));
     }
 }
 
@@ -620,10 +625,33 @@ void ReadConfigFile(const std::string& confPath)
             if (mapArgs.count(strKey) == 0)
                 mapArgs[strKey] = strValue;
             _mapMultiArgs[strKey].push_back(strValue);
+            vConfigFileArgs.push_back(make_pair(strKey, strValue));
         }
     }
     // If datadir is changed in .conf file:
     ClearDatadirCache();
+}
+
+static string FormatArgForLog(const string& strPrefix, const pair<string, string>& arg)
+{
+    // Match parts of the name, so that misspelled and unknown options are covered too
+    const string strName = boost::algorithm::to_lower_copy(arg.first);
+    for (const char* pszSecret : {"pass", "auth", "user"}) {
+        if (strName.find(pszSecret) != string::npos)
+            return strPrefix + arg.first + "=****";
+    }
+    return strPrefix + arg.first + "=" + arg.second;
+}
+
+vector<string> GetArgsForLog()
+{
+    LOCK(cs_args);
+    vector<string> vLines;
+    for (const auto& arg : vConfigFileArgs)
+        vLines.push_back(FormatArgForLog("Config file arg: ", arg));
+    for (const auto& arg : vCommandLineArgs)
+        vLines.push_back(FormatArgForLog("Command-line arg: ", arg));
+    return vLines;
 }
 
 #ifndef WIN32

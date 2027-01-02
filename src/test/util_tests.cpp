@@ -123,6 +123,34 @@ BOOST_AUTO_TEST_CASE(util_ParseParameters)
     BOOST_CHECK(mapMultiArgs.at("-ccc").size() == 2);
 }
 
+BOOST_AUTO_TEST_CASE(util_GetArgsForLog)
+{
+    const fs::path path = fs::temp_directory_path() / fs::unique_path();
+    fs::ofstream(path) << "txindex=1\nrpcuser=alice\nRPCPassword=secret1\naddnode=a\naddnode=b\n";
+    const char *argv_test[] = {"-ignored", "-txindex=0", "-nolisten", "-rpcpasswords=secret2", "-rpcauth=secret3", "-torpassword=secret4"};
+    ParseParameters(6, (char**)argv_test);
+    ReadConfigFile(path.string());
+    fs::remove(path);
+
+    const std::vector<std::string> expected = {
+        "Config file arg: -txindex=1",
+        "Config file arg: -rpcuser=****",
+        "Config file arg: -RPCPassword=****",
+        "Config file arg: -addnode=a",
+        "Config file arg: -addnode=b",
+        "Command-line arg: -txindex=0",
+        "Command-line arg: -listen=0",
+        "Command-line arg: -rpcpasswords=****",
+        "Command-line arg: -rpcauth=****",
+        "Command-line arg: -torpassword=****",
+    };
+    const std::vector<std::string> lines = GetArgsForLog();
+    BOOST_CHECK_EQUAL_COLLECTIONS(lines.begin(), lines.end(), expected.begin(), expected.end());
+
+    ParseParameters(0, (char**)argv_test);
+    BOOST_CHECK(GetArgsForLog().empty());
+}
+
 BOOST_AUTO_TEST_CASE(util_GetArg)
 {
     mapArgs.clear();
