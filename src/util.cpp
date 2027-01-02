@@ -516,6 +516,7 @@ fs::path GetDefaultDataDir()
 
 static fs::path pathCached;
 static fs::path pathCachedNetSpecific;
+static fs::path pathCachedBlocks;
 static CCriticalSection csPathCached;
 
 const fs::path &GetDataDir(bool fNetSpecific)
@@ -546,12 +547,40 @@ const fs::path &GetDataDir(bool fNetSpecific)
     return path;
 }
 
+const fs::path &GetBlocksDir()
+{
+    LOCK(csPathCached);
+
+    fs::path &path = pathCachedBlocks;
+
+    // Cache the path, to not call create_directories on every block access
+    if (!path.empty())
+        return path;
+
+    if (IsArgSet("-blocksdir")) {
+        path = fs::system_complete(GetArg("-blocksdir", ""));
+        if (!fs::is_directory(path)) {
+            path = "";
+            return path;
+        }
+        path /= BaseParams().DataDir();
+    } else {
+        path = GetDataDir();
+    }
+    path /= "blocks";
+
+    fs::create_directories(path);
+
+    return path;
+}
+
 void ClearDatadirCache()
 {
     LOCK(csPathCached);
 
     pathCached = fs::path();
     pathCachedNetSpecific = fs::path();
+    pathCachedBlocks = fs::path();
 }
 
 static fs::path backupPathCached;

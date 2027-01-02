@@ -104,6 +104,8 @@ bool RenameOver(fs::path src, fs::path dest);
 bool TryCreateDirectory(const fs::path& p);
 fs::path GetDefaultDataDir();
 const fs::path &GetDataDir(bool fNetSpecific = true);
+/** Directory of the blk and rev files, empty if the directory given with -blocksdir does not exist */
+const fs::path &GetBlocksDir();
 const fs::path &GetBackupDir();
 void ClearDatadirCache();
 fs::path GetConfigFile(const std::string& confPath);
