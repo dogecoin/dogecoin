@@ -7,6 +7,7 @@
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.util import (
     assert_equal,
+    assert_raises_jsonrpc,
 )
 
 
@@ -27,6 +28,13 @@ class CreateTxWalletTest(BitcoinTestFramework):
         txid = self.nodes[0].sendtoaddress(self.nodes[0].getnewaddress(), 1)
         tx = self.nodes[0].decoderawtransaction(self.nodes[0].gettransaction(txid)['hex'])
         assert 0 < tx['locktime'] <= 121
+
+        # Check that the error for a transaction with too many inputs says what to do
+        self.nodes[0].sendmany("", {self.nodes[0].getnewaddress(): 2 for _ in range(700)})
+        self.nodes[0].generate(1)
+        balance = self.nodes[0].getbalance()
+        assert_raises_jsonrpc(-4, "Transaction too large. Try to send a smaller amount, or split it into several transactions.",
+                              self.nodes[0].sendtoaddress, self.nodes[0].getnewaddress(), balance, "", "", True)
 
 
 if __name__ == '__main__':
