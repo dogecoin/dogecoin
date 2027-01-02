@@ -263,6 +263,41 @@ BOOST_AUTO_TEST_CASE(multisig_Solver1)
     }
 }
 
+BOOST_AUTO_TEST_CASE(solver_nonminimal_push)
+{
+    CBasicKeyStore keystore;
+    CKey key;
+    key.MakeNewKey(true);
+    keystore.AddKey(key);
+    const valtype vchPubKey = ToByteVector(key.GetPubKey());
+    const valtype vchKeyID = ToByteVector(key.GetPubKey().GetID());
+
+    // The same scripts with a direct push and with OP_PUSHDATA1, which cannot
+    // be spent by a standard transaction
+    for (const bool fPushData : {false, true}) {
+        const auto push = [&](const valtype& vch) {
+            CScript script;
+            if (fPushData)
+                script.push_back(OP_PUSHDATA1);
+            script.push_back(vch.size());
+            script.insert(script.end(), vch.begin(), vch.end());
+            return script;
+        };
+        const std::vector<CScript> scripts = {
+            CScript() + push(vchPubKey) + (CScript() << OP_CHECKSIG),
+            (CScript() << OP_DUP << OP_HASH160) + push(vchKeyID) + (CScript() << OP_EQUALVERIFY << OP_CHECKSIG),
+            (CScript() << OP_1) + push(vchPubKey) + (CScript() << OP_1 << OP_CHECKMULTISIG),
+        };
+        for (const CScript& script : scripts) {
+            std::vector<valtype> solutions;
+            txnouttype whichType;
+            BOOST_CHECK_EQUAL(Solver(script, whichType, solutions), !fPushData);
+            BOOST_CHECK_EQUAL(whichType == TX_NONSTANDARD, fPushData);
+            BOOST_CHECK_EQUAL(IsMine(keystore, script) == ISMINE_SPENDABLE, !fPushData);
+        }
+    }
+}
+
 BOOST_AUTO_TEST_CASE(multisig_Sign)
 {
     // Test SignSignature() (and therefore the version of Solver() that signs transactions)
