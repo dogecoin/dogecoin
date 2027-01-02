@@ -112,6 +112,8 @@ fs::path GetPidFile();
 void CreatePidFile(const fs::path &path, pid_t pid);
 #endif
 void ReadConfigFile(const std::string& confPath);
+/** Return the options from the command line and the config file for the log, without credentials */
+std::vector<std::string> GetArgsForLog();
 #ifdef WIN32
 fs::path GetSpecialFolderPath(int nFolder, bool fCreate = true);
 #endif
