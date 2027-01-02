@@ -121,6 +121,12 @@ struct CSerializedNetMsg
 };
 
 
+/** Maximum number of addresses used from the answer of one DNS seed */
+static const size_t MAX_DNS_SEED_ADDRESSES = 12;
+
+/** Randomly select half of the addresses, but not more than MAX_DNS_SEED_ADDRESSES. */
+std::vector<CNetAddr> SelectDNSSeedAddresses(std::vector<CNetAddr> vAddrs);
+
 class CConnman
 {
 public:

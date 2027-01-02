@@ -421,4 +421,38 @@ BOOST_AUTO_TEST_CASE(inbound_subnet_limit_ipv6_same_subnet_counted)
     BOOST_CHECK(counts.nSubnet >= DEFAULT_MAX_INBOUND_PER_SUBNET);
 }
 
+BOOST_AUTO_TEST_CASE(select_dns_seed_addresses)
+{
+    for (size_t nFound : {0, 1, 2, 3, 24, 25, 256}) {
+        std::set<CNetAddr> setFound;
+        for (size_t i = 0; i < nFound; i++) {
+            CNetAddr addr;
+            BOOST_CHECK(LookupHost(strprintf("250.1.%d.%d", i / 256, i % 256).c_str(), addr, false));
+            setFound.insert(addr);
+        }
+
+        const std::vector<CNetAddr> vFound(setFound.begin(), setFound.end());
+        const std::vector<CNetAddr> vSelected = SelectDNSSeedAddresses(vFound);
+        BOOST_CHECK_EQUAL(vSelected.size(), std::min<size_t>(MAX_DNS_SEED_ADDRESSES, (nFound + 1) / 2));
+
+        // Only addresses from the answer, each one at most once
+        const std::set<CNetAddr> setSelected(vSelected.begin(), vSelected.end());
+        BOOST_CHECK_EQUAL(setSelected.size(), vSelected.size());
+        for (const CNetAddr& addr : setSelected) {
+            BOOST_CHECK(setFound.count(addr));
+        }
+    }
+
+    // The selection is random
+    std::vector<CNetAddr> vFound(24);
+    for (size_t i = 0; i < vFound.size(); i++) {
+        BOOST_CHECK(LookupHost(strprintf("250.1.1.%d", i).c_str(), vFound[i], false));
+    }
+    bool fDifferent = false;
+    for (int i = 0; i < 20 && !fDifferent; i++) {
+        fDifferent = SelectDNSSeedAddresses(vFound) != SelectDNSSeedAddresses(vFound);
+    }
+    BOOST_CHECK(fDifferent);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

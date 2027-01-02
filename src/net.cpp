@@ -1637,6 +1637,23 @@ static std::string GetDNSHost(const CDNSSeedData& data, ServiceFlags* requiredSe
 }
 
 
+std::vector<CNetAddr> SelectDNSSeedAddresses(std::vector<CNetAddr> vAddrs)
+{
+    const size_t nKeep = std::min<size_t>(MAX_DNS_SEED_ADDRESSES, (vAddrs.size() + 1) / 2);
+    for (size_t i = 0; i < nKeep; i++) {
+        std::swap(vAddrs[i], vAddrs[i + GetRand(vAddrs.size() - i)]);
+    }
+    vAddrs.resize(nKeep);
+    return vAddrs;
+}
+
+static void AddFixedSeeds(CAddrMan& addrman)
+{
+    CNetAddr local;
+    LookupHost("127.0.0.1", local, false);
+    addrman.Add(convertSeed6(Params().FixedSeeds()), local);
+}
+
 void CConnman::ThreadDNSAddressSeed()
 {
     // goal: only query DNS seeds if address need is acute
@@ -1676,6 +1693,9 @@ void CConnman::ThreadDNSAddressSeed()
             ServiceFlags requiredServiceBits = nRelevantServices;
             if (LookupHost(GetDNSHost(seed, &requiredServiceBits), vIPs, 0, true))
             {
+                // Use only a random part of the answer, so that a hijacked seed
+                // has less influence on the peers we learn about.
+                vIPs = SelectDNSSeedAddresses(std::move(vIPs));
                 BOOST_FOREACH(const CNetAddr& ip, vIPs)
                 {
                     int nOneDay = 24*3600;
@@ -1701,6 +1721,9 @@ void CConnman::ThreadDNSAddressSeed()
     }
 
     LogPrintf("%d addresses found from DNS seeds\n", found);
+
+    // Don't depend on the DNS seeds alone: add all fixed seeds as well.
+    AddFixedSeeds(addrman);
 }
 
 
@@ -1793,9 +1816,7 @@ void CConnman::ThreadOpenConnections()
             static bool done = false;
             if (!done) {
                 LogPrintf("Adding fixed seed nodes as DNS doesn't seem to be available.\n");
-                CNetAddr local;
-                LookupHost("127.0.0.1", local, false);
-                addrman.Add(convertSeed6(Params().FixedSeeds()), local);
+                AddFixedSeeds(addrman);
                 done = true;
             }
         }
