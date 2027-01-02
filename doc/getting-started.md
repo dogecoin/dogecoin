@@ -8,6 +8,11 @@ If needed, you can specify their location by typing `PATH=$PATH:/path/to/executa
 > shibetoshi:~$ /path/to/dogecoin-cli [arguments ...]
 > ```
 
+> **macOS:** The `.dmg` release contains only the graphical wallet, `Dogecoin-Qt`. It does not contain `dogecoind`, `dogecoin-cli` or `dogecoin-tx`.
+> - To run the RPC commands from this guide without `dogecoin-cli`, open the wallet and go to `Help` > `Debug window` > `Console`. Enter the command without `dogecoin-cli` in front, for example `getblockcount`.
+> - To start the wallet from a terminal, use `/Applications/Dogecoin-Qt.app/Contents/MacOS/Dogecoin-Qt`, if you copied the app to `Applications`.
+> - To get the command line tools, build them from source with the [macOS build notes](build-macos.md).
+
 ### Table of contents
 
 1. [Starting a dogecoin node](#starting-a-dogecoin-node)
