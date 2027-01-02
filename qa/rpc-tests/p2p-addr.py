@@ -98,10 +98,10 @@ class AddrTest(BitcoinTestFramework):
                 return True
         return False
 
-    def wait_for_specific_port(self, port):
-        def port_received():
-            return self.have_received_port(port)
-        return wait_until(port_received, timeout=600)
+    def wait_for_ports(self, ports):
+        def ports_received():
+            return all(self.have_received_port(port) for port in ports)
+        return wait_until(ports_received, timeout=30)
 
     def create_addr_msg(self, num, services):
         addrs = []
@@ -121,7 +121,9 @@ class AddrTest(BitcoinTestFramework):
 
     def send_addr_msg(self, msg):
         self.send_node.connection.send_message(msg)
-        time.sleep(0.5) # sleep half a second to prevent mocktime racing the msg
+        # Messages of a peer are processed in order, so the node has processed
+        # the addr message before it answers the ping.
+        assert self.send_node.sync_with_ping()
 
         # invoke m_next_addr_send timer:
         # `addr` messages are sent on an exponential distribution with mean interval of 30s.
@@ -130,19 +132,25 @@ class AddrTest(BitcoinTestFramework):
         self.mocktime += 60 * 10
         self.nodes[0].setmocktime(self.mocktime)
 
-        time.sleep(0.5) # sleep half a second to prevent pings racing mocktime
+        # The node sends due addr messages to a peer after it has processed a
+        # message of this peer. With a second ping, they arrive before its pong.
         for peer in self.recv_nodes:
-            peer.sync_with_ping()
+            assert peer.sync_with_ping()
+            assert peer.sync_with_ping()
 
     def create_and_send_addr_msg(self, num, services=NODE_NETWORK):
         self.send_addr_msg(self.create_addr_msg(num, services))
+
+    def addr_processed(self):
+        # only the sending peer has processed addresses
+        return max(info["addr_processed"] for info in self.nodes[0].getpeerinfo())
 
     def simple_relay_test(self):
         # send a message with 2 addresses
         self.create_and_send_addr_msg(2)
 
         # make sure we received the last addr record
-        assert self.wait_for_specific_port(self.last_port_sent())
+        assert self.wait_for_ports([self.last_port_sent()])
 
     def oversized_addr_test(self):
         # create message with 1010 entries and
@@ -152,6 +160,8 @@ class AddrTest(BitcoinTestFramework):
         # to mocktime to allocate the maximum non-burst amount of tokens
         self.mocktime += 10010
         self.nodes[0].setmocktime(self.mocktime)
+
+        processed_before = self.addr_processed()
 
         # send one valid message, keep track of the port it contains
         valid_port_before = self.index_to_port(self.counter)
@@ -165,13 +175,16 @@ class AddrTest(BitcoinTestFramework):
         self.create_and_send_addr_msg(1)
 
         # wait until both valid addresses were propagated
-        assert self.wait_for_specific_port(valid_port_before)
-        assert self.wait_for_specific_port(valid_port_after)
+        assert self.wait_for_ports([valid_port_before, valid_port_after])
 
         # make sure that all addresses from the invalid message were discarded
         # by making sure that none of them were propagated
         for port in range(valid_port_before+1, valid_port_after):
             assert not self.have_received_port(port)
+
+        # large messages are never relayed, so also check that only the two
+        # valid addresses were processed
+        assert_equal(self.addr_processed() - processed_before, 2)
 
     def rate_limiting_test(self):
         # send 1 addr on connect
