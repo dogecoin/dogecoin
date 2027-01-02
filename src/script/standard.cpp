@@ -129,9 +129,12 @@ bool Solver(const CScript& scriptPubKey, txnouttype& typeRet, vector<vector<unsi
                 break;
 
             // Template matching opcodes:
+            // Keys and hashes must be pushed directly, so that the opcode is the
+            // size. With OP_PUSHDATA the output cannot be spent by a standard
+            // transaction, because SCRIPT_VERIFY_MINIMALDATA rejects it.
             if (opcode2 == OP_PUBKEYS)
             {
-                while (vch1.size() >= 33 && vch1.size() <= 65)
+                while (vch1.size() >= 33 && vch1.size() <= 65 && vch1.size() == opcode1)
                 {
                     vSolutionsRet.push_back(vch1);
                     if (!script1.GetOp(pc1, opcode1, vch1))
@@ -145,13 +148,13 @@ bool Solver(const CScript& scriptPubKey, txnouttype& typeRet, vector<vector<unsi
 
             if (opcode2 == OP_PUBKEY)
             {
-                if (vch1.size() < 33 || vch1.size() > 65)
+                if (vch1.size() < 33 || vch1.size() > 65 || vch1.size() != opcode1)
                     break;
                 vSolutionsRet.push_back(vch1);
             }
             else if (opcode2 == OP_PUBKEYHASH)
             {
-                if (vch1.size() != sizeof(uint160))
+                if (vch1.size() != sizeof(uint160) || vch1.size() != opcode1)
                     break;
                 vSolutionsRet.push_back(vch1);
             }
