@@ -163,6 +163,11 @@ public:
     /// Erase destination data tuple from wallet database
     bool EraseDestData(const std::string &address, const std::string &key);
 
+    /// Write a locked coin, so that it is still locked after a restart
+    bool WriteLockedUTXO(const COutPoint& output);
+    /// Erase a locked coin
+    bool EraseLockedUTXO(const COutPoint& output);
+
     CAmount GetAccountCreditDebit(const std::string& strAccount);
     void ListAccountCreditDebit(const std::string& strAccount, std::list<CAccountingEntry>& acentries);
 

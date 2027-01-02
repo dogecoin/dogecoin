@@ -698,9 +698,11 @@ public:
     bool IsSpent(const uint256& hash, unsigned int n) const;
 
     bool IsLockedCoin(uint256 hash, unsigned int n) const;
-    void LockCoin(const COutPoint& output);
-    void UnlockCoin(const COutPoint& output);
-    void UnlockAllCoins();
+    //! Lock a coin in memory, and also in the wallet file if fPersistent is set
+    bool LockCoin(const COutPoint& output, bool fPersistent = false);
+    //! Unlock a coin, and remove its lock from the wallet file
+    bool UnlockCoin(const COutPoint& output);
+    bool UnlockAllCoins();
     void ListLockedCoins(std::vector<COutPoint>& vOutpts);
 
     /**

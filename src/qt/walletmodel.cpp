@@ -625,7 +625,7 @@ bool WalletModel::isLockedCoin(uint256 hash, unsigned int n) const
 void WalletModel::lockCoin(COutPoint& output)
 {
     LOCK2(cs_main, wallet->cs_wallet);
-    wallet->LockCoin(output);
+    wallet->LockCoin(output, true);
 }
 
 void WalletModel::unlockCoin(COutPoint& output)

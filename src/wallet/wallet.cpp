@@ -953,6 +953,9 @@ bool CWallet::AddToWallet(const CWalletTx& wtxIn, bool fFlushOnClose)
                          wtxIn.hashBlock.ToString());
         }
         AddToSpends(hash);
+        // A spent coin does not need a lock anymore
+        for (const CTxIn& txin : wtx.tx->vin)
+            UnlockCoin(txin.prevout);
     }
 
     bool fUpdated = false;
@@ -3476,22 +3479,30 @@ void CWallet::GetScriptForMining(std::shared_ptr<CReserveScript> &script)
     script->reserveScript = CScript() << ToByteVector(pubkey) << OP_CHECKSIG;
 }
 
-void CWallet::LockCoin(const COutPoint& output)
+bool CWallet::LockCoin(const COutPoint& output, bool fPersistent)
 {
     AssertLockHeld(cs_wallet); // setLockedCoins
     setLockedCoins.insert(output);
+    if (fPersistent && fFileBacked)
+        return CWalletDB(strWalletFile).WriteLockedUTXO(output);
+    return true;
 }
 
-void CWallet::UnlockCoin(const COutPoint& output)
+bool CWallet::UnlockCoin(const COutPoint& output)
 {
     AssertLockHeld(cs_wallet); // setLockedCoins
-    setLockedCoins.erase(output);
+    if (setLockedCoins.erase(output) && fFileBacked)
+        return CWalletDB(strWalletFile).EraseLockedUTXO(output);
+    return true;
 }
 
-void CWallet::UnlockAllCoins()
+bool CWallet::UnlockAllCoins()
 {
     AssertLockHeld(cs_wallet); // setLockedCoins
-    setLockedCoins.clear();
+    bool fSuccess = true;
+    while (!setLockedCoins.empty())
+        fSuccess &= UnlockCoin(COutPoint(*setLockedCoins.begin()));
+    return fSuccess;
 }
 
 bool CWallet::IsLockedCoin(uint256 hash, unsigned int n) const

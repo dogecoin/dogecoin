@@ -102,6 +102,7 @@ static const CRPCConvertParam vRPCConvertParams[] =
     { "gettxoutproof", 0, "txids" },
     { "lockunspent", 0, "unlock" },
     { "lockunspent", 1, "transactions" },
+    { "lockunspent", 2, "options" },
     { "importprivkey", 2, "rescan" },
     { "importprivkey", 3, "height" },
     { "importaddress", 2, "rescan" },
