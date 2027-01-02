@@ -21,6 +21,7 @@ If needed, you can specify their location by typing `PATH=$PATH:/path/to/executa
     * [Data directory](#data-directory)
     * [RPC credentials](#rpc-credentials)
     * [Ports](#ports)
+    * [Connecting to specific nodes](#connecting-to-specific-nodes)
     * [Memory](#memory)
     * [Troubleshooting](#troubleshooting)
 
@@ -374,6 +375,23 @@ A node can expose 2 different ports: one port for the **Peer to Peer Network** (
 | RPC      |   22555 |   44555 |   18332 |
 
 To configure them use the `-port` and `-rpcport` parameters.
+
+### Connecting to specific nodes
+
+Dogecoin Core finds other nodes automatically. If you also want to keep a connection to a node that you know, for example your own server, you can add it with the `addnode` command:
+
+```console
+shibetoshi:~$ dogecoin-cli addnode 192.168.1.10 add
+```
+
+This only lasts until Dogecoin Core is stopped. To add the node at every start, put it in `dogecoin.conf`. This also works for `dogecoin-qt`. The option can be used multiple times, and the port is only needed if it is not the default one:
+
+```
+addnode=192.168.1.10
+addnode=192.168.1.11:22556
+```
+
+To connect *only* to certain nodes, and not to any others, use `connect=<ip>` instead.
 
 ### Memory
 
