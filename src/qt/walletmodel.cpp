@@ -318,10 +318,11 @@ WalletModel::SendCoinsReturn WalletModel::sendCoins(WalletModelTransaction &tran
 
             std::map<CTxDestination, CAddressBookData>::iterator mi = wallet->mapAddressBook.find(dest);
 
-            // Check if we have a new address or an updated label
+            // Check if we have a new address with a label or an updated label
             if (mi == wallet->mapAddressBook.end())
             {
-                wallet->SetAddressBook(dest, strLabel, "send");
+                if (!strLabel.empty())
+                    wallet->SetAddressBook(dest, strLabel, "send");
             }
             else if (mi->second.name != strLabel)
             {
