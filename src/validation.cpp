@@ -3737,9 +3737,14 @@ bool static LoadBlockIndexDB(const CChainParams& chainparams)
     LogPrintf("%s: transaction index %s\n", __func__, fTxIndex ? "enabled" : "disabled");
 
     // Load pointer to end of best chain
-    BlockMap::iterator it = mapBlockIndex.find(pcoinsTip->GetBestBlock());
-    if (it == mapBlockIndex.end())
+    const uint256 hashBestBlock = pcoinsTip->GetBestBlock();
+    if (hashBestBlock.IsNull())
         return true;
+    // The block index is written before the chainstate, so it must have the best
+    // block and its ancestors. It does not if it was removed or damaged.
+    BlockMap::iterator it = mapBlockIndex.find(hashBestBlock);
+    if (it == mapBlockIndex.end() || !setBlockIndexCandidates.count(it->second))
+        return error("%s: best block %s of the chainstate is missing in the block index", __func__, hashBestBlock.ToString());
     chainActive.SetTip(it->second);
 
     PruneBlockIndexCandidates();
