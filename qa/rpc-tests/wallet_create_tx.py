@@ -28,6 +28,26 @@ class CreateTxWalletTest(BitcoinTestFramework):
         tx = self.nodes[0].decoderawtransaction(self.nodes[0].gettransaction(txid)['hex'])
         assert 0 < tx['locktime'] <= 121
 
+        self.test_shuffled_inputs()
+
+    def test_shuffled_inputs(self):
+        # Create 20 more coins and fund a transaction that needs all coins
+        node = self.nodes[0]
+        node.sendmany("", {node.getnewaddress(): 10 for _ in range(20)})
+        node.generate(1)
+        rawtx = node.createrawtransaction([], {node.getnewaddress(): node.getbalance()})
+
+        def inputs():
+            funded = node.fundrawtransaction(rawtx, {"subtractFeeFromOutputs": [0]})
+            return [(vin['txid'], vin['vout']) for vin in node.decoderawtransaction(funded['hex'])['vin']]
+
+        # The same coins are used in a different order every time. The chance
+        # that two orders are the same by accident is less than 1 in 20!
+        first, second = inputs(), inputs()
+        assert len(first) >= 20
+        assert_equal(sorted(first), sorted(second))
+        assert first != second
+
 
 if __name__ == '__main__':
     CreateTxWalletTest().main()
