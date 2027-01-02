@@ -1567,6 +1567,7 @@ class NodeConnCB(object):
             conn.send_message(want)
 
     def on_addr(self, conn, message): pass
+    def on_notfound(self, conn, message): pass
     def on_alert(self, conn, message): pass
     def on_getdata(self, conn, message): pass
     def on_getblocks(self, conn, message): pass
@@ -1642,6 +1643,7 @@ class NodeConn(asyncore.dispatcher):
         b"reject": msg_reject,
         b"mempool": msg_mempool,
         b"feefilter": msg_feefilter,
+        b"notfound": msg_notfound,
         b"sendheaders": msg_sendheaders,
         b"sendcmpct": msg_sendcmpct,
         b"cmpctblock": msg_cmpctblock,

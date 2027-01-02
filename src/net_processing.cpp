@@ -168,7 +168,16 @@ struct CBlockReject {
  * processing of incoming data is done after the ProcessMessage call returns,
  * and we're no longer holding the node's locks.
  */
+/** How long a transaction has to be in the mempool before any peer may request it, in seconds */
+static const int64_t UNCONDITIONAL_RELAY_DELAY = 2 * 60;
+/** Number of recently announced transactions to remember per peer */
+static const unsigned int INVENTORY_MAX_RECENT_RELAY = 3500;
+static_assert(INVENTORY_MAX_RECENT_RELAY >= 2 * INVENTORY_BROADCAST_MAX * UNCONDITIONAL_RELAY_DELAY / INVENTORY_BROADCAST_INTERVAL,
+              "INVENTORY_MAX_RECENT_RELAY too low");
+
 struct CNodeState {
+    //! Transactions that were recently announced to this peer, or that it may request as parents of these
+    CRollingBloomFilter recentlyAnnouncedInvs{INVENTORY_MAX_RECENT_RELAY, 0.000001};
     //! The peer's address
     const CService address;
     //! Whether we have a fully established connection.
@@ -1047,6 +1056,55 @@ static void RelayAddress(const CAddress& addr, bool fReachable, CConnman& connma
     connman.ForEachNodeThen(std::move(sortfunc), std::move(pushfunc));
 }
 
+/** Find a transaction that the peer may request, without revealing what was not announced to it yet */
+static CTransactionRef FindTxForGetData(CNode* pfrom, const uint256& txid, const int64_t nNow)
+{
+    AssertLockHeld(cs_main);
+
+    auto txinfo = mempool.info(txid);
+    if (txinfo.tx) {
+        // Permit the request if the transaction could have been INVed in reply
+        // to a MEMPOOL request, or if it is older than UNCONDITIONAL_RELAY_DELAY.
+        if ((pfrom->timeLastMempoolReq && txinfo.nTime <= pfrom->timeLastMempoolReq) || txinfo.nTime <= nNow - UNCONDITIONAL_RELAY_DELAY)
+            return txinfo.tx;
+    }
+
+    // Otherwise, the transaction must have been announced recently
+    if (State(pfrom->GetId())->recentlyAnnouncedInvs.contains(txid)) {
+        if (txinfo.tx)
+            return txinfo.tx;
+        auto mi = mapRelay.find(txid);
+        if (mi != mapRelay.end())
+            return mi->second;
+    }
+
+    return nullptr;
+}
+
+/** Let the peer request the recent unconfirmed parents of a transaction that is sent to it */
+static void AllowParentRequests(CNode* pfrom, const uint256& txid, const int64_t nNow)
+{
+    AssertLockHeld(cs_main);
+
+    std::vector<uint256> vParents;
+    {
+        LOCK(mempool.cs);
+        const auto txiter = mempool.mapTx.find(txid);
+        if (txiter == mempool.mapTx.end())
+            return;
+        for (const auto& parent : mempool.GetMemPoolParents(txiter)) {
+            if (parent->GetTime() > nNow - UNCONDITIONAL_RELAY_DELAY)
+                vParents.push_back(parent->GetTx().GetHash());
+        }
+    }
+
+    LOCK(pfrom->cs_inventory);
+    for (const uint256& parent : vParents) {
+        if (!pfrom->filterInventoryKnown.contains(parent))
+            State(pfrom->GetId())->recentlyAnnouncedInvs.insert(parent);
+    }
+}
+
 void static ProcessGetData(CNode* pfrom, const Consensus::Params& consensusParams, CConnman& connman, const std::atomic<bool>& interruptMsgProc)
 {
     std::deque<CInv>::iterator it = pfrom->vRecvGetData.begin();
@@ -1181,23 +1239,13 @@ void static ProcessGetData(CNode* pfrom, const Consensus::Params& consensusParam
             }
             else if (inv.type == MSG_TX || inv.type == MSG_WITNESS_TX)
             {
-                // Send stream from relay memory
-                bool push = false;
-                auto mi = mapRelay.find(inv.hash);
-                int nSendFlags = (inv.type == MSG_TX ? SERIALIZE_TRANSACTION_NO_WITNESS : 0);
-                if (mi != mapRelay.end()) {
-                    connman.PushMessage(pfrom, msgMaker.Make(nSendFlags, NetMsgType::TX, *mi->second));
-                    push = true;
-                } else if (pfrom->timeLastMempoolReq) {
-                    auto txinfo = mempool.info(inv.hash);
-                    // To protect privacy, do not answer getdata using the mempool when
-                    // that TX couldn't have been INVed in reply to a MEMPOOL request.
-                    if (txinfo.tx && txinfo.nTime <= pfrom->timeLastMempoolReq) {
-                        connman.PushMessage(pfrom, msgMaker.Make(nSendFlags, NetMsgType::TX, *txinfo.tx));
-                        push = true;
-                    }
-                }
-                if (!push) {
+                const int64_t nNow = GetTime();
+                const CTransactionRef tx = FindTxForGetData(pfrom, inv.hash, nNow);
+                if (tx) {
+                    int nSendFlags = (inv.type == MSG_TX ? SERIALIZE_TRANSACTION_NO_WITNESS : 0);
+                    connman.PushMessage(pfrom, msgMaker.Make(nSendFlags, NetMsgType::TX, *tx));
+                    AllowParentRequests(pfrom, inv.hash, nNow);
+                } else {
                     vNotFound.push_back(inv);
                 }
             }
@@ -3291,6 +3339,8 @@ bool SendMessages(CNode* pto, CConnman& connman, const std::atomic<bool>& interr
                     if (pto->pfilter) {
                         if (!pto->pfilter->IsRelevantAndUpdate(*txinfo.tx)) continue;
                     }
+                    // FindTxForGetData serves these by timeLastMempoolReq, so they
+                    // do not have to be added to recentlyAnnouncedInvs.
                     pto->filterInventoryKnown.insert(hash);
                     vInv.push_back(inv);
                     if (vInv.size() == MAX_INV_SZ) {
@@ -3344,6 +3394,7 @@ bool SendMessages(CNode* pto, CConnman& connman, const std::atomic<bool>& interr
                     }
                     if (pto->pfilter && !pto->pfilter->IsRelevantAndUpdate(*txinfo.tx)) continue;
                     // Send
+                    state.recentlyAnnouncedInvs.insert(hash);
                     vInv.push_back(CInv(MSG_TX, hash));
                     nRelayedTransactions++;
                     {
